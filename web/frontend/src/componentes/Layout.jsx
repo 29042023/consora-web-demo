@@ -1,0 +1,295 @@
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { api, DJANGO } from '../api'
+import { useSesion } from '../sesion'
+import Avatar from './Avatar'
+import { PRIORIDAD, haceCuanto } from '../paginas/Reclamos'
+
+const PaginaContext = createContext(null)
+
+/** Cada página indica su título y subtítulo para la barra superior. */
+export function useTitulo(titulo, subtitulo) {
+  const { setTitulos } = useContext(PaginaContext)
+  useEffect(() => { setTitulos({ titulo, subtitulo }) }, [titulo, subtitulo, setTitulos])
+}
+
+/** Avisos de éxito o error arriba del contenido (como los mensajes de Django). */
+export function useAvisos() {
+  return useContext(PaginaContext).avisar
+}
+
+/** Ítem del menú: las secciones ya hechas en React navegan dentro de la app; el resto abre la web en Django. */
+function Item({ a, django, icono, children, activo }) {
+  if (a) {
+    return (
+      <NavLink to={a} end={a === '/'} className={({ isActive }) => 'sidebar-link' + (isActive || activo ? ' active' : '')}>
+        <i className={'bi ' + icono} /> {children}
+      </NavLink>
+    )
+  }
+  return (
+    <a href={django ? DJANGO + django : '#'} className="sidebar-link">
+      <i className={'bi ' + icono} /> {children}
+    </a>
+  )
+}
+
+/** Campana de la barra superior: reclamos abiertos, con el color de la prioridad más alta. */
+function Campana() {
+  const [datos, setDatos] = useState(null)
+  const [abierta, setAbierta] = useState(false)
+  const [urgente, setUrgente] = useState(null)
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    const cargar = () => api.get('/notificaciones/').then(d => {
+      setDatos(d)
+      // Reclamo rojo nuevo (sin ver) que todavía no se avisó en esta sesión del navegador: aviso emergente
+      const avisados = JSON.parse(sessionStorage.getItem('consora_urgentes') || '[]')
+      const nuevo = d.ultimos.find(r => r.prioridad === 'alta' && !r.visto && !avisados.includes(r.id))
+      if (nuevo) {
+        sessionStorage.setItem('consora_urgentes', JSON.stringify([...avisados, nuevo.id]))
+        setUrgente(nuevo)
+      }
+    }).catch(() => {})
+    cargar()
+    const t = setInterval(cargar, 30000)
+    window.addEventListener('consora:notificaciones', cargar)
+    return () => { clearInterval(t); window.removeEventListener('consora:notificaciones', cargar) }
+  }, [pathname])
+  useEffect(() => { setAbierta(false) }, [pathname])
+
+  // En la bandeja ya se ve el reclamo: el aviso se cierra solo
+  useEffect(() => { if (pathname === '/notificaciones') setUrgente(null) }, [pathname])
+
+  const total = datos?.total || 0
+  const nivel = datos && ['alta', 'media', 'baja'].find(p => datos.conteo[p] > 0)
+  return (
+    <div className="position-relative">
+      <button type="button" className="topbar-icon-btn campana" title="Notificaciones" onClick={() => setAbierta(a => !a)}>
+        <i className="bi bi-bell-fill" />
+        {total > 0 && <span className={'campana-badge ' + PRIORIDAD[nivel].clase}>{total > 99 ? '99+' : total}</span>}
+      </button>
+      {abierta && (
+        <>
+          <div className="campana-fondo" onClick={() => setAbierta(false)} />
+          <div className="campana-menu">
+            <div className="campana-head">
+              <strong>Notificaciones</strong>
+              <div className="d-flex gap-1">
+                {['alta', 'media', 'baja'].map(p => (
+                  <span key={p} className={'prioridad-pill ' + PRIORIDAD[p].clase}>{datos?.conteo[p] || 0}</span>
+                ))}
+              </div>
+            </div>
+            {datos?.ultimos.length ? datos.ultimos.map(r => (
+              <Link key={r.id} to="/notificaciones" className={'campana-item ' + PRIORIDAD[r.prioridad].clase}>
+                <i className={'bi ' + r.icono} />
+                <div className="min-w-0">
+                  <div className="fw-semibold text-truncate">{r.tipo}{!r.visto && <span className="campana-nuevo" />}</div>
+                  <small className="text-secondary d-block text-truncate">{r.usuario.nombre} · {r.consorcio} · {haceCuanto(r.creado)}</small>
+                </div>
+              </Link>
+            )) : <p className="text-secondary small text-center py-4 mb-0">No hay reclamos abiertos.</p>}
+            <Link to="/notificaciones" className="campana-todas">Ver todas</Link>
+          </div>
+        </>
+      )}
+      {urgente && (
+        <div className="aviso-urgente" role="alert">
+          <div className="aviso-urgente-icono"><i className={'bi ' + urgente.icono} /></div>
+          <div className="flex-grow-1 min-w-0">
+            <div className="aviso-urgente-titulo"><i className="bi bi-exclamation-octagon-fill me-1" />Reclamo urgente</div>
+            <div className="fw-semibold">{urgente.tipo}</div>
+            <small className="d-block text-secondary">
+              {urgente.usuario.nombre} · {urgente.consorcio}{urgente.unidad && `, ${urgente.unidad}`}{urgente.ubicacion && ` · ${urgente.ubicacion}`}
+            </small>
+            <Link to="/notificaciones" className="btn btn-sm btn-danger mt-2">Ver reclamo</Link>
+          </div>
+          <button type="button" className="btn-close" aria-label="Cerrar" onClick={() => setUrgente(null)} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Grupo({ titulo, children }) {
+  return (
+    <div className="nav-group">
+      <div className="nav-group-label">{titulo}</div>
+      {children}
+    </div>
+  )
+}
+
+function MenuAdmin() {
+  const { pathname } = useLocation()
+  return (
+    <>
+      <Grupo titulo="MOVIMIENTOS">
+        <Item a="/" icono="bi-grid-1x2">Dashboard</Item>
+        <Item a="/resumen" icono="bi-file-earmark-bar-graph">Resumen</Item>
+        <Item a="/historial" icono="bi-clock-history">Historial</Item>
+      </Grupo>
+      <Grupo titulo="SOLICITUDES">
+        <Item icono="bi-list-check">Todas las solicitudes</Item>
+        <Item icono="bi-plus-circle">Nueva solicitud</Item>
+      </Grupo>
+      <Grupo titulo="PROVEEDORES">
+        <Item a="/marketplace" icono="bi-shop" activo={pathname.startsWith('/marketplace/proveedor')}>Marketplace</Item>
+        <Item a="/contratos" icono="bi-file-earmark-text">Contratos y cuotas</Item>
+        <Item a="/trabajos" icono="bi-clipboard-check">Trabajos en proceso y terminados</Item>
+        <Item a="/facturas" icono="bi-receipt">Facturas procesadas</Item>
+      </Grupo>
+      <Grupo titulo="CONSORCIOS">
+        <Item a="/consorcios" icono="bi-buildings" activo={pathname.startsWith('/consorcios')}>Edificios</Item>
+        <Item icono="bi-people">Propietarios y residentes</Item>
+        <Item a="/documentacion" icono="bi-folder2-open">Documentación</Item>
+        <Item a="/agenda" icono="bi-calendar-event">Actividades</Item>
+        <Item a="/reservas" icono="bi-calendar2-check">Reservas</Item>
+        <Item a="/votaciones" icono="bi-check2-square" activo={pathname.startsWith('/votaciones')}>Votaciones</Item>
+        <Item a="/reuniones" icono="bi-camera-video" activo={pathname.startsWith('/reuniones')}>Reuniones</Item>
+        <Item a="/marketplace/consorcios" icono="bi-shop">Marketplace</Item>
+      </Grupo>
+      <Grupo titulo="EQUIPO">
+        <Item a="/asistentes" icono="bi-person-badge">Asistentes</Item>
+      </Grupo>
+      <Grupo titulo="COMUNICACIÓN">
+        <Item a="/chat" icono="bi-chat-dots" activo={pathname.startsWith('/chat')}>Chat</Item>
+        <Item a="/notificaciones" icono="bi-bell">Notificaciones</Item>
+      </Grupo>
+    </>
+  )
+}
+
+function MenuRoles({ usuario }) {
+  const { pathname } = useLocation()
+  const titulo = usuario.es_asistente ? 'MI TRABAJO' : usuario.es_proveedor ? 'MI EMPRESA' : 'MI CONSORCIO'
+  return (
+    <Grupo titulo={titulo}>
+      <Item a="/" icono="bi-house">Inicio</Item>
+      {usuario.es_asistente && <Item a="/consorcios" icono="bi-buildings" activo={pathname.startsWith('/consorcios')}>Edificios habilitados</Item>}
+      {usuario.es_propietario && <Item a="/consorcios" icono="bi-building" activo={pathname.startsWith('/consorcios')}>Mi edificio y expensas</Item>}
+      {(usuario.es_propietario || usuario.es_asistente) && <Item a="/reservas" icono="bi-calendar2-check">Reservas</Item>}
+      {usuario.es_propietario && <Item a="/reclamos" icono="bi-megaphone">Reclamos</Item>}
+      {usuario.es_asistente && <Item a="/notificaciones" icono="bi-bell">Reclamos de vecinos</Item>}
+      {usuario.es_asistente && <Item a="/resumen" icono="bi-file-earmark-bar-graph">Resumen del mes</Item>}
+      {(usuario.es_propietario || usuario.es_asistente) && <Item a="/documentacion" icono="bi-folder2-open">Documentación</Item>}
+      {!usuario.es_proveedor && (
+        <>
+          <Item a="/votaciones" icono="bi-check2-square" activo={pathname.startsWith('/votaciones')}>Votaciones</Item>
+          <Item a="/agenda" icono="bi-calendar-event">Agenda</Item>
+          <Item a="/historial" icono="bi-clock-history">Historial {usuario.es_propietario ? 'del edificio' : 'de los edificios'}</Item>
+        </>
+      )}
+      <Item a="/reuniones" icono="bi-camera-video" activo={pathname.startsWith('/reuniones')}>Reuniones</Item>
+      <Item a="/contratos" icono="bi-file-earmark-text">{usuario.es_proveedor ? 'Mis contratos' : 'Contratos'}</Item>
+      {usuario.es_proveedor && (
+        <>
+          <Item a="/trabajos" icono="bi-clipboard-check">Mis trabajos</Item>
+          <Item a={`/marketplace/proveedor/${usuario.id}`} icono="bi-person-badge">Mi perfil del Marketplace</Item>
+        </>
+      )}
+    </Grupo>
+  )
+}
+
+function MenuComunicacion() {
+  const { pathname } = useLocation()
+  return (
+    <Grupo titulo="COMUNICACIÓN">
+      <Item a="/chat" icono="bi-chat-dots" activo={pathname.startsWith('/chat')}>Chat</Item>
+      <Item a="/marketplace" icono="bi-shop" activo={pathname.startsWith('/marketplace')}>Marketplace</Item>
+    </Grupo>
+  )
+}
+
+export default function Layout({ children }) {
+  const { usuario, salir } = useSesion()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [titulos, setTitulos] = useState({ titulo: '', subtitulo: '' })
+  const [avisos, setAvisos] = useState([])
+  const [menuAbierto, setMenuAbierto] = useState(false)
+
+  const avisar = useCallback((texto, tipo = 'success') => {
+    const id = Date.now() + Math.random()
+    setAvisos(a => [...a, { id, texto, tipo }])
+    setTimeout(() => setAvisos(a => a.filter(x => x.id !== id)), 6000)
+  }, [])
+
+  // Avisos que dejó Django en la sesión (por ejemplo, al volver de vincular la cuenta de Google)
+  useEffect(() => {
+    api.get('/mensajes/').then(r => r.mensajes.forEach(m => avisar(m.texto, m.tipo))).catch(() => {})
+  }, [avisar])
+
+  // Al cambiar de página se cierra el menú (celular) y se vuelve arriba
+  useEffect(() => { setMenuAbierto(false); window.scrollTo(0, 0) }, [pathname])
+
+  const cerrarSesion = async () => {
+    await salir()
+    navigate('/login')
+  }
+
+  return (
+    <PaginaContext.Provider value={{ setTitulos, avisar }}>
+      <div className="admin-shell">
+        <aside className={'admin-sidebar' + (menuAbierto ? ' open' : '')}>
+          <Link to="/" className="sidebar-brand">
+            <img src="/static/img/logo.png" alt="Consora" />
+            <span>Consora</span>
+          </Link>
+          <nav className="sidebar-nav">
+            {usuario.es_admin ? <MenuAdmin /> : <><MenuRoles usuario={usuario} /><MenuComunicacion /></>}
+            <Grupo titulo="CUENTA">
+              <Item a="/cuenta" icono="bi-person-circle">Mi cuenta</Item>
+              <Item a="/manual" icono="bi-book">Manual de usuario</Item>
+              <button type="button" className="sidebar-link border-0 bg-transparent w-100 text-start" onClick={cerrarSesion}>
+                <i className="bi bi-box-arrow-left" /> Cerrar sesión
+              </button>
+            </Grupo>
+          </nav>
+          <div className="sidebar-footer">© 2026 Consora</div>
+        </aside>
+        {menuAbierto && <div className="app-sidebar-fondo" onClick={() => setMenuAbierto(false)} />}
+
+        <div className="admin-main">
+          <header className="admin-topbar">
+            <button type="button" className="sidebar-toggle" onClick={() => setMenuAbierto(a => !a)}>
+              <i className="bi bi-list" />
+            </button>
+            <div className="topbar-title flex-grow-1">
+              <h4>{titulos.titulo}</h4>
+              <small>{titulos.subtitulo}</small>
+            </div>
+            {(usuario.es_admin || usuario.es_asistente) && <Campana />}
+            <Link to="/chat" className="topbar-icon-btn" title="Chat">
+              <i className="bi bi-chat-dots-fill" />
+            </Link>
+            <Link to="/cuenta" className="user-chip text-decoration-none text-reset">
+              <Avatar img={usuario.img} iniciales={usuario.iniciales} clase="user-avatar" />
+              <div className="d-none d-md-block">
+                <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{usuario.nombre}</div>
+                <small className="text-secondary">{usuario.mail}</small>
+              </div>
+            </Link>
+          </header>
+
+          <main className="admin-content">
+            {avisos.length > 0 && (
+              <div className="page-messages">
+                {avisos.map(a => (
+                  <div key={a.id} className={`alert alert-${a.tipo === 'error' ? 'danger' : a.tipo} alert-dismissible py-2`} role="alert">
+                    {a.texto}
+                    <button type="button" className="btn-close py-2" onClick={() => setAvisos(x => x.filter(y => y.id !== a.id))} />
+                  </div>
+                ))}
+              </div>
+            )}
+            {children}
+          </main>
+        </div>
+      </div>
+    </PaginaContext.Provider>
+  )
+}
