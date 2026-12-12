@@ -4,9 +4,10 @@ API JSON para el front en React (Django REST Framework).
 Usa la misma sesión que la web: el usuario logueado se guarda en request.session['usuario_id'].
 La lógica de negocio (cuotas, historial, permisos por rol) es la misma que usan las vistas de views.py.
 """
+import logging
 import os
 import unicodedata
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.db import transaction
 from decimal import Decimal, InvalidOperation
@@ -20,13 +21,13 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import comprobantes, google_meet, views
+from . import api_auth, comprobantes, estado, google_meet, mercadopago, seguridad, views
 from .comprobantes import MEDIOS_PAGO, datos_pago
 from .models import (
-    Usuario, Consorcio, Factura, FormaPagoContrato, ContratoProveedor, HistorialConsorcio, VotacionContrato,
+    Usuario, Consorcio, Factura, FormaPagoContrato, ContratoProveedor, Historial, HistorialConsorcio, VotacionContrato,
     AgendaEvento, DocReunion, GoogleCuenta, Reunion, ReunionParticipante, Votacion, VotacionUser,
     Asistente, Chat, CuentaMarketplace, Deuda, MensajeChat, TipoDeuda, EspacioComun, PropietarioConsorcio, Reserva,
-    Reclamo, TipoReclamo, DocVotacion, DocumentoConsorcio,
+    Reclamo, TipoReclamo, DocVotacion, DocumentoConsorcio, BusquedaAdministracion,
 )
 from .templatetags.consora_tags import img_url
 from .views import (
@@ -40,6 +41,8 @@ from .views import (
 # ---------------------------------------------------------------------------
 # Respuestas
 # ---------------------------------------------------------------------------
+
+logger = logging.getLogger(__name__)
 
 def _error(*mensajes, status=400):
     return Response({'errores': list(mensajes)}, status=status)
@@ -69,6 +72,9 @@ def _yo(u):
         'es_asistente': u.rol.rol == ASISTENTE,
         'es_propietario': u.rol.rol == PROPIETARIO,
         'es_proveedor': u.rol.rol == PROVEEDOR,
+        'es_sistema': u.rol.rol == 'Administrador del sistema',
+        # Si Google no responde, la app muestra un aviso (Meet y Calendar pueden fallar)
+        'google_caido': estado.google_caido(),
     }
 
 
@@ -80,19 +86,49 @@ def csrf(request):
     return Response({'ok': True})
 
 
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def estado_servicios(request):
+    """Estado de los servicios externos, para la pantalla de login (sin sesión)."""
+    return Response({'google_caido': estado.google_caido(), 'mercadopago_caido': estado.mercadopago_caido()})
+
+
 @api_view(['POST'])
 @authentication_classes([])
 @permission_classes([AllowAny])
 def login(request):
     email = (request.data.get('email') or '').strip()
     password = request.data.get('password') or ''
+    if seguridad.login_bloqueado(request, email):
+        return _error(seguridad.MENSAJE_BLOQUEO, status=429)
     usuario = Usuario.objects.select_related('rol', 'estado_cuenta').filter(mail__iexact=email).first()
     if usuario is None or not usuario.check_password(password):
+        seguridad.registrar_fallo(request, email)
         return _error('Email o contraseña incorrectos.', status=401)
+    seguridad.limpiar_intentos(request, email)
     if usuario.estado_cuenta and usuario.estado_cuenta.estado != 'Activa':
         return _error('Tu cuenta no está activa. Contactá al soporte.', status=403)
     views.iniciar_sesion(request, usuario, bool(request.data.get('recordar')))
     return Response(_yo(usuario))
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@authentication_classes([])
+def login_app(request):
+    """Login de la app mobile: mismas reglas que la web, pero devuelve un token en lugar de abrir una sesión."""
+    email = (request.data.get('email') or '').strip()
+    password = request.data.get('password') or ''
+    if seguridad.login_bloqueado(request, email):
+        return _error(seguridad.MENSAJE_BLOQUEO, status=429)
+    usuario = Usuario.objects.select_related('rol', 'estado_cuenta').filter(mail__iexact=email).first()
+    if usuario is None or not usuario.check_password(password):
+        seguridad.registrar_fallo(request, email)
+        return _error('Email o contraseña incorrectos.', status=401)
+    seguridad.limpiar_intentos(request, email)
+    if usuario.estado_cuenta and usuario.estado_cuenta.estado != 'Activa':
+        return _error('Tu cuenta no está activa. Contactá al soporte.', status=403)
+    return Response({'token': api_auth.crear_token(usuario), 'usuario': _yo(usuario)})
 
 
 @api_view(['POST'])
@@ -478,6 +514,8 @@ def trabajos(request):
 
 def _delegar(request, vista, *args, **kwargs):
     """Ejecuta la vista de Django con el mismo pedido y devuelve sus mensajes y a dónde redirige."""
+    if isinstance(request.successful_authenticator, api_auth.TokenConsora):
+        request._request.usuario_api = request.user
     respuesta = vista(request._request, *args, **kwargs)
     mensajes = [{'tipo': m.level_tag or 'info', 'texto': str(m)} for m in get_messages(request._request)]
     destino = respuesta.get('Location') if respuesta.status_code in (301, 302) else None
@@ -822,7 +860,7 @@ def inicio(request):
         votadas = set(VotacionUser.objects.filter(usuario=u, votacion__in=abiertas).values_list('votacion_id', flat=True))
         datos.update({
             'unidades': [{'consorcio': _consorcio(x.consorcio), 'unidad': x.unidad,
-                          'administrador': _persona(x.consorcio.representante)}
+                          'administrador': _persona(x.consorcio.representante) if x.consorcio.representante_id else None}
                          for x in u.unidades.select_related('consorcio__representante')],
             'votaciones': [{**_votacion(v), 'ya_vote': v.pk in votadas} for v in abiertas],
             'deudas': [{**_deuda(d), 'consorcio': d.consorcio.name_consorcio} for d in Deuda.objects.filter(
@@ -959,6 +997,16 @@ def chat_con(request, id_user):
 
 
 @api_view(['POST'])
+def chat_con_mail(request):
+    """Igual que chat_con, pero con el mail {mail}: la app mobile conoce el mail del contacto, no su id en el servidor."""
+    mail = (request.data.get('mail') or '').strip()
+    otro = Usuario.objects.filter(mail__iexact=mail).first() if mail else None
+    if otro is None or otro.pk == request.user.pk:
+        return _error('Esa persona todavía no tiene cuenta en el servidor.', status=404)
+    return Response({'id': views._chat_entre(request.user, otro).pk})
+
+
+@api_view(['POST'])
 def responder_invitacion_votacion(request, id_invitacion):
     return _delegar(request, views.responder_invitacion, id_invitacion=id_invitacion)
 
@@ -992,20 +1040,40 @@ def marketplace(request):
     return Response({'proveedores': salida})
 
 
+def _busqueda_json(b, completa=False):
+    datos = {'id': b.id_busqueda, 'nombre': b.nombre, 'zona': b.zona, 'direccion': b.direccion,
+             'icono': b.icono, 'tema': b.tema, 'texto': b.resumen,
+             'unidades': b.unidades, 'postulaciones': b.postulaciones}
+    if completa:
+        datos.update({'descripcion': b.descripcion or '', 'pisos': b.pisos, 'antiguedad': b.antiguedad,
+                      'amenities': [a.strip() for a in (b.amenities or '').split(',') if a.strip()],
+                      'contacto': b.contacto or '', 'creada_en': b.creada_en.isoformat()})
+    return datos
+
+
 @api_view(['GET'])
 def marketplace_consorcios(request):
     if not _es_admin(request.user):
         return _error('Solo para administraciones.', status=403)
-    return Response({'edificios': [
-        {'nombre': n, 'zona': z, 'icono': i, 'tema': t, 'texto': x, 'unidades': un, 'postulaciones': po}
-        for n, z, i, t, _tipo, x, un, po in views.EDIFICIOS_BUSCAN_ADMINISTRADOR]})
+    return Response({'edificios': [_busqueda_json(b) for b in BusquedaAdministracion.objects.filter(activa=True)]})
+
+
+@api_view(['GET'])
+def marketplace_consorcio_detalle(request, id_busqueda):
+    """Ficha de un edificio que busca administración, con su dirección para el mapa."""
+    if not _es_admin(request.user):
+        return _error('Solo para administraciones.', status=403)
+    b = BusquedaAdministracion.objects.filter(pk=id_busqueda, activa=True).first()
+    if b is None:
+        return _error('No encontramos ese edificio.', status=404)
+    return Response({'edificio': _busqueda_json(b, completa=True)})
 
 
 @api_view(['GET', 'POST'])
 def perfil_proveedor(request, id_user):
     u = request.user
     dueno = Usuario.objects.select_related('rol').filter(pk=id_user).first()
-    if dueno is None or (_es_admin(dueno) and dueno.pk != u.pk and u.rol.rol != PROPIETARIO):
+    if dueno is None or not views._perfil_visible(u, dueno):
         return _error('Perfil no disponible.', status=404)
     if request.method == 'POST':
         return _delegar(request, views.proveedor_perfil, id_user=dueno.pk)
@@ -1055,7 +1123,57 @@ def asistentes(request):
     })
 
 
+@api_view(['GET'])
+def asistente_historial(request, id_asistente):
+    """Actividad de un asistente con filtros: texto (q), categoría, desde y hasta (AAAA-MM-DD)."""
+    u = request.user
+    if not _es_admin(u):
+        return _error('Solo para administraciones.', status=403)
+    a = Asistente.objects.select_related('usuario').filter(pk=id_asistente, admin=u).first()
+    if not a:
+        return _error('No encontramos ese asistente.', status=404)
+    base = Historial.objects.filter(usuario=a.usuario).select_related('motivo', 'usuario_involucrado')
+    lista = base
+    q = (request.query_params.get('q') or '').strip()
+    if q:
+        lista = lista.filter(Q(descripcion__icontains=q) | Q(motivo__motivo__icontains=q)
+                             | Q(usuario_involucrado__name_surname__icontains=q))
+    categoria = request.query_params.get('categoria')
+    if categoria:
+        lista = lista.filter(motivo__categoria=categoria)
+    desde = _fecha_o_none(request.query_params.get('desde'))
+    hasta = _fecha_o_none(request.query_params.get('hasta'))
+    # Rango de fecha y hora (no __date: en MySQL depende de las tablas de zonas horarias)
+    if desde:
+        lista = lista.filter(creado_en__gte=timezone.make_aware(datetime.combine(desde, time.min)))
+    if hasta:
+        lista = lista.filter(creado_en__lt=timezone.make_aware(datetime.combine(hasta + timedelta(days=1), time.min)))
+    total = lista.count()
+    return Response({
+        'total': total,
+        'categorias': sorted(set(base.values_list('motivo__categoria', flat=True))),
+        'historial': [{'descripcion': h.descripcion, 'categoria': h.motivo.categoria, 'motivo': h.motivo.motivo,
+                       'involucrado': h.usuario_involucrado.name_surname if h.usuario_involucrado else '',
+                       'fecha': _hora_local(h.creado_en)}
+                      for h in lista.order_by('-creado_en')[:100]],
+    })
+
+
 # ---------- Mi cuenta ----------
+
+@api_view(['POST'])
+def google_conectar(request):
+    """Vincular Google desde la app: devuelve la dirección (con un pase firmado y de pocos minutos)
+    que la app abre en el navegador. Al terminar, el servidor vuelve a la app con consora://google."""
+    from django.core import signing
+    u = request.user
+    if not _es_admin(u):
+        return _error('Solo el administrador vincula su cuenta de Google.', status=403)
+    if not google_meet.disponible():
+        return _error('Google todavía no está configurado en el servidor.', status=503)
+    pase = signing.dumps({'u': u.pk}, salt=views.SAL_GOOGLE_APP)
+    return Response({'url': request.build_absolute_uri('/google/app/?t=' + pase)})
+
 
 @api_view(['GET', 'POST'])
 def cuenta(request):
@@ -1064,8 +1182,7 @@ def cuenta(request):
         if request._request.POST.get('accion') == 'desvincular_google':
             return _delegar(request, views.google_desconectar)
         return _delegar(request, views.cuenta)
-    periodo = timezone.localdate().strftime('%Y-%m')
-    sus = views._suscripcion(u, request.session.get('pago_suscripcion') == periodo)
+    sus = views._suscripcion(u)
     admin = getattr(u, 'administrador', None)
     cm = CuentaMarketplace.objects.filter(dueno=u).first()
     g = GoogleCuenta.objects.filter(usuario=u).first()
@@ -1077,7 +1194,11 @@ def cuenta(request):
         'titulos': [{'id': t.pk, 'nombre': t.nombre_archivo, 'url': img_url(t.titulo)} for t in u.titulos.all()],
         'marketplace': {'descripcion': cm.descripcion, 'link': cm.link} if cm else None,
         'suscripcion': {**sus, 'lineas': [{**l, 'importe': _num(l['importe'])} for l in sus['lineas']],
-                        'total': _num(sus['total']), 'vencimiento': _fecha(sus['vencimiento'])} if sus else None,
+                        'total': _num(sus['total']), 'vencimiento': _fecha(sus['vencimiento']),
+                        'pagada_en': _fecha(sus['pagada_en']),
+                        'reparto': {**sus['reparto'], 'por_edificio': _num(sus['reparto']['por_edificio'])} if sus['reparto'] else None,
+                        'historial': [{**h, 'total': _num(h['total']), 'pagado_en': _fecha(h['pagado_en'])}
+                                      for h in sus['historial']]} if sus else None,
         'consorcios_a_cargo': [_consorcio(c) for c in u.consorcios_administrados.order_by('name_consorcio')],
         'google': {'disponible': google_meet.disponible(), 'email': g.google_email if g else None},
     })
@@ -1197,7 +1318,7 @@ def reservas(request):
     mias = _reservas_activas(Reserva.objects.filter(usuario=u, espacio__consorcio=consorcio)).select_related('espacio')
     return Response({
         'consorcio': {'id': consorcio.pk, 'nombre': consorcio.name_consorcio},
-        'consorcios': [{'id': x.consorcio_id, 'nombre': x.consorcio.name_consorcio} for x in unidades],
+        'consorcios': [_consorcio(x.consorcio) for x in unidades],
         'unidad': unidad.unidad,
         'espacios': [_espacio(e) for e in espacios],
         'espacio': espacio.pk if espacio else None,
@@ -1320,7 +1441,7 @@ def espacios(request):
         activas = activas.filter(espacio_id=filtro)
     hoy = timezone.localdate()
     return Response({
-        'consorcios': [{'id': c.pk, 'nombre': c.name_consorcio} for c in mis_consorcios],
+        'consorcios': [_consorcio(c) for c in mis_consorcios],
         'consorcio': {'id': consorcio.pk, 'nombre': consorcio.name_consorcio},
         'espacios': [{**_espacio(e), 'proximas': por_espacio.get(e.pk, 0)} for e in lista],
         'reservas': [_reserva(r, con_usuario=True) for r in activas[:200]],
@@ -1431,7 +1552,7 @@ def reclamos(request):
         mios = Reclamo.objects.filter(usuario=u, consorcio=unidad.consorcio).select_related('tipo', 'consorcio')
         return Response({
             'consorcio': {'id': unidad.consorcio_id, 'nombre': unidad.consorcio.name_consorcio},
-            'consorcios': [{'id': x.consorcio_id, 'nombre': x.consorcio.name_consorcio} for x in unidades],
+            'consorcios': [_consorcio(x.consorcio) for x in unidades],
             'unidad': unidad.unidad,
             'tipos': [_tipo_reclamo(t) for t in tipos],
             'reclamos': [_reclamo(r) for r in mios[:100]],
@@ -1457,7 +1578,7 @@ def reclamos(request):
         lista = lista.filter(prioridad=prioridad)
     lista = _ordenados(lista[:300])
     respuesta = Response({
-        'consorcios': [{'id': c.pk, 'nombre': c.name_consorcio} for c in mis_consorcios],
+        'consorcios': [_consorcio(c) for c in mis_consorcios],
         'conteo': conteo,
         'nuevos': abiertos.filter(visto=False).count(),
         'resueltos': qs.filter(estado=Reclamo.RESUELTO).count(),
@@ -1845,3 +1966,52 @@ def documento_accion(request, id_documento):
         texto = 'Ahora lo ven los propietarios.' if doc.visible_propietarios else 'Ahora solo lo ve la administración.'
         return Response({'ok': True, 'mensaje': texto})
     return _error('Acción no válida.')
+
+
+# ---------------------------------------------------------------------------
+# Mercado Pago (modo de prueba)
+# ---------------------------------------------------------------------------
+
+@api_view(['POST'])
+def pago_mercadopago(request):
+    """Crea el checkout de Mercado Pago para pagar una expensa desde la app de React.
+    Si Mercado Pago no está configurado responde configurado=False y la pantalla simula el pago."""
+    if not mercadopago.configurado():
+        return Response({'configurado': False})
+    u = request.user
+    datos = request.data
+    try:
+        monto = Decimal(str(datos.get('monto', '')))
+    except (InvalidOperation, ValueError):
+        return _error('El importe no es válido.')
+    if monto <= 0 or monto > Decimal('10000000'):
+        return _error('El importe no es válido.')
+    periodo = str(datos.get('periodo', ''))[:40]
+    # Las expensas todavía son de demostración: el importe llega de la pantalla.
+    # Cuando estén en la base, el importe se tiene que tomar de ahí y no del pedido.
+    url = views._iniciar_pago_mp(request._request, u, f'Expensa {periodo}'.strip(), monto,
+                                 f'expensa-{u.pk}-{periodo.replace(" ", "-").lower()}', '/app/expensas',
+                                 # Desde la app mobile (token) la vuelta del checkout abre la app
+                                 origen='app' if isinstance(request.successful_authenticator, api_auth.TokenConsora) else 'web')
+    if not url:
+        return _error('No se pudo conectar con Mercado Pago. Probá de nuevo en unos minutos.', status=502)
+    return Response({'configurado': True, 'url': url})
+
+
+@api_view(['GET', 'POST'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def webhook_mercadopago(request):
+    """Aviso de Mercado Pago cuando cambia un pago. Se consulta el pago a la API (no se confía en el aviso)."""
+    tipo = request.query_params.get('type') or request.query_params.get('topic') or request.data.get('type')
+    id_pago = request.query_params.get('data.id') or (request.data.get('data') or {}).get('id')         or request.query_params.get('id')
+    if tipo == 'payment' and id_pago and mercadopago.configurado():
+        try:
+            pago = mercadopago.consultar_pago(id_pago)
+            logger.info('Mercado Pago: pago %s %s (%s)', pago['id'], pago['estado'], pago['referencia'])
+            if pago['estado'] == 'approved':
+                views._pago_mp_aprobado(request._request, pago)
+        except (mercadopago.MercadoPagoError, ValueError):
+            logger.warning('Mercado Pago: no se pudo consultar el pago %s', id_pago)
+    return Response({'ok': True})
+

@@ -108,7 +108,7 @@
                 Reuniones
             </a>
 
-            <a href="{% url 'marketplace_consorcios' %}" class="sidebar-link{% if request.resolver_match.url_name == 'marketplace_consorcios' %} active{% endif %}">
+            <a href="{% url 'marketplace_consorcios' %}" class="sidebar-link{% if request.resolver_match.url_name == 'marketplace_consorcios' or request.resolver_match.url_name == 'marketplace_consorcio_detalle' %} active{% endif %}">
                 <i class="bi bi-shop"></i>
                 Marketplace
             </a>
@@ -134,6 +134,11 @@
             <a href="/app/notificaciones" class="sidebar-link">
                 <i class="bi bi-bell"></i>
                 Notificaciones
+            </a>
+
+            <a href="{% url 'cartelera' %}" class="sidebar-link{% if request.resolver_match.url_name == 'cartelera' %} active{% endif %}">
+                <i class="bi bi-pin-angle"></i>
+                Cartelera
             </a>
         </div>
 

@@ -4,6 +4,7 @@ import { useAvisos, useTitulo } from '../componentes/Layout'
 import Avatar from '../componentes/Avatar'
 import Modal from '../componentes/Modal'
 import { useSesion } from '../sesion'
+import SelectorEdificio from '../componentes/SelectorEdificio'
 
 /*
  * Reservas de espacios comunes.
@@ -130,9 +131,7 @@ function ReservasPropietario() {
           <p>Elegí un espacio común de {datos.consorcio.nombre}{datos.unidad && ` (unidad ${datos.unidad})`}, el día y el horario.</p>
         </div>
         {datos.consorcios.length > 1 && (
-          <select className="form-select w-auto" value={datos.consorcio.id} onChange={e => elegir({ consorcio: e.target.value, espacio: '' })}>
-            {datos.consorcios.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          <SelectorEdificio consorcios={datos.consorcios} valor={datos.consorcio.id} onCambiar={v => elegir({ consorcio: v, espacio: '' })} flotante />
         )}
       </div>
 
@@ -452,9 +451,7 @@ function GestionReservas() {
         </div>
         <div className="d-flex gap-2 flex-wrap">
           {datos.consorcios.length > 1 && (
-            <select className="form-select w-auto" value={datos.consorcio.id} onChange={e => { setConsorcio(e.target.value); setFiltroEspacio('') }}>
-              {datos.consorcios.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
+            <SelectorEdificio consorcios={datos.consorcios} valor={datos.consorcio.id} onCambiar={v => { setConsorcio(v); setFiltroEspacio('') }} flotante />
           )}
           <button type="button" className="btn btn-primary" onClick={() => setForm({ abierto: true, espacio: null })}>
             <i className="bi bi-plus-lg me-1" /> Nuevo espacio

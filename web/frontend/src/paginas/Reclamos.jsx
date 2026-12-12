@@ -6,6 +6,7 @@ import Avatar from '../componentes/Avatar'
 import Modal from '../componentes/Modal'
 import { Cargando, ErrorCarga, Vacio } from '../componentes/Cargando'
 import { useSesion } from '../sesion'
+import SelectorEdificio from '../componentes/SelectorEdificio'
 
 /*
  * Reclamos y notificaciones.
@@ -213,10 +214,7 @@ function BandejaReclamos() {
           <p>Lo que reportan los vecinos. La prioridad sale del tipo de reclamo: primero lo urgente.</p>
         </div>
         {datos.consorcios.length > 1 && (
-          <select className="form-select w-auto" value={consorcio} onChange={e => setConsorcio(e.target.value)}>
-            <option value="">Todos los edificios</option>
-            {datos.consorcios.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          <SelectorEdificio consorcios={datos.consorcios} valor={consorcio} onCambiar={v => setConsorcio(v)} vacio="Todos los edificios" flotante />
         )}
       </div>
 

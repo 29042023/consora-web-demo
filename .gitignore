@@ -18,6 +18,9 @@ web/consora/media/docs/*
 !web/consora/media/docs/votaciones/
 web/consora/media/docs/votaciones/*
 !web/consora/media/docs/votaciones/ejemplos/
+!web/consora/media/docs/titulos/
+web/consora/media/docs/titulos/*
+!web/consora/media/docs/titulos/licencia_franco_russo.pdf
 web/consora/media/img/usuarios/*
 !web/consora/media/img/usuarios/avatar_*
 

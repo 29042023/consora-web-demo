@@ -123,6 +123,7 @@ def email_login(url_respuesta, state, code_verifier):
         info = build('oauth2', 'v2', credentials=flow.credentials, cache_discovery=False).userinfo().get().execute()
     except Exception as e:  # noqa: BLE001
         logger.exception('No se pudo iniciar sesión con Google')
+        _avisar_si_no_responde(e)
         raise GoogleError(str(e)) from e
     if not info.get('email') or not info.get('verified_email', True):
         raise GoogleError('La cuenta de Google no tiene un mail verificado.')
@@ -202,11 +203,19 @@ def _servicio(cuenta):
     return build('calendar', 'v3', credentials=cred, cache_discovery=False)
 
 
+def _avisar_si_no_responde(e):
+    """Si Google no respondió (y no fue un problema de permisos), se muestra el aviso en la app."""
+    from . import estado
+    if estado.es_falla_de_conexion(e):
+        estado.marcar_google_caido()
+
+
 def _ejecutar(peticion):
     try:
         return peticion.execute()
     except Exception as e:  # noqa: BLE001
         logger.exception('Error de Google Calendar')
+        _avisar_si_no_responde(e)
         raise GoogleError(str(e)) from e
 
 

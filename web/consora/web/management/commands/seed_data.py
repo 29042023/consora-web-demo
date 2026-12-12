@@ -1,6 +1,7 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -953,6 +954,9 @@ class Command(BaseCommand):
             if creado:
                 Reclamo.objects.filter(pk=r.pk).update(creado_en=timezone.now() - timedelta(hours=horas))
         self.stdout.write(self.style.SUCCESS(f"Reclamos cargados: {Reclamo.objects.count()}"))
+
+        # --- Expensas, cartelera, notificaciones y suscripciones ---
+        call_command('seed_modulos', stdout=self.stdout)
         self.stdout.write(self.style.SUCCESS(
             f"\nListo. Todos los usuarios de ejemplo tienen la contraseña: {PASSWORD_PRUEBA}"
         ))

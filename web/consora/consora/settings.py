@@ -77,7 +77,7 @@ INSTALLED_APPS = [
 
 # API para el front en React: usa la misma sesión que la web (usuario logueado en request.session)
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': ['web.api_auth.SesionConsora'],
+    'DEFAULT_AUTHENTICATION_CLASSES': ['web.api_auth.TokenConsora', 'web.api_auth.SesionConsora'],
     'DEFAULT_PERMISSION_CLASSES': ['web.api_auth.Logueado'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'UNAUTHENTICATED_USER': None,
@@ -87,6 +87,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Sirve los archivos estáticos (CSS, imágenes del sitio) en producción
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # Si la base de datos no responde, pantalla de "estamos en refacción" en vez de un error
+    'web.estado.BaseCaidaMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -107,6 +109,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'web.estado.contexto',
             ],
         },
     },
@@ -184,6 +187,17 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+# Con EMAIL_HOST configurado se manda por SMTP; si no (en desarrollo), los mails se muestran en la consola
+if os.environ.get('EMAIL_HOST'):
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = os.environ['EMAIL_HOST']
+    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+    EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+    EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', '1') == '1'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'CONSORA <no-responder@consora.com.ar>')
 
 # Archivos que suben los usuarios (fotos de publicaciones y consorcios, facturas).
 # Misma estructura de carpetas que en la app mobile: img/usuarios, img/publicaciones,
@@ -234,6 +248,12 @@ GOOGLE_REDIRECT_URI = os.environ.get('GOOGLE_REDIRECT_URI', 'http://127.0.0.1:80
 GOOGLE_TOKEN_KEY = os.environ.get('GOOGLE_TOKEN_KEY', '')
 
 
+# Mercado Pago (Checkout Pro) con credenciales de PRUEBA. Sin MP_ACCESS_TOKEN el pago sigue siendo simulado.
+MP_ACCESS_TOKEN = os.environ.get('MP_ACCESS_TOKEN', '')
+MP_PUBLIC_KEY = os.environ.get('MP_PUBLIC_KEY', '')
+MP_SANDBOX = os.environ.get('MP_SANDBOX', '1') == '1'
+
+
 # Producción (DEBUG=False): HTTPS detrás del proxy de Render y de Vercel
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
@@ -241,3 +261,17 @@ if not DEBUG:
     USE_X_FORWARDED_HOST = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # El navegador recuerda que el sitio va solo por HTTPS (30 días)
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+
+
+# Seguridad general (vale en la PC y en producción)
+SESSION_COOKIE_HTTPONLY = True            # la cookie de sesión no se puede leer desde JavaScript
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+# Tamaño máximo de lo que se sube en un formulario (20 MB)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024

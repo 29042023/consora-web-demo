@@ -5,6 +5,7 @@ import { Cargando, ErrorCarga, Vacio } from '../componentes/Cargando'
 import { useTitulo } from '../componentes/Layout'
 import { fecha, moneda, plural } from '../formatos'
 import { PRIORIDAD } from './Reclamos'
+import SelectorEdificio from '../componentes/SelectorEdificio'
 
 /*
  * Resumen mensual de los edificios (administración y asistentes): gastos, deudas, contratos,
@@ -94,10 +95,7 @@ export default function Resumen() {
         </div>
         <div className="d-flex flex-wrap gap-2 resumen-no-imprimir">
           {datos.mis_consorcios.length > 1 && (
-            <select className="form-select w-auto" value={params.get('consorcio') || ''} onChange={e => filtro('consorcio', e.target.value)}>
-              <option value="">Todos los edificios</option>
-              {datos.mis_consorcios.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
+            <SelectorEdificio consorcios={datos.mis_consorcios} valor={params.get('consorcio') || ''} onCambiar={v => filtro('consorcio', v)} vacio="Todos los edificios" flotante />
           )}
           <select className="form-select w-auto" value={datos.mes} onChange={e => filtro('mes', e.target.value)}>
             {datos.meses.map(m => <option key={m.valor} value={m.valor}>{m.nombre}</option>)}

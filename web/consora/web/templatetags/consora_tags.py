@@ -26,7 +26,10 @@ def img_url(ruta):
         return ''
     if ruta.startswith('asset:'):
         return static(ruta[len('asset:'):])
-    # En la PC: /media/<ruta>. En producción con R2: enlace firmado al archivo.
+    # Los documentos (facturas, contratos, títulos...) pasan por una vista que exige sesión y permiso
+    if ruta.startswith('docs/'):
+        return '/archivos/' + ruta
+    # Imágenes: en la PC /media/<ruta>; en producción con R2, enlace firmado al archivo.
     return default_storage.url(ruta)
 
 

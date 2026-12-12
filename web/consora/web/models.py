@@ -100,9 +100,10 @@ class Asistente(models.Model):
 
 class Consorcio(models.Model):
     id_consorcio = models.AutoField(primary_key=True)
+    # Puede quedar vacío: un edificio dado de alta por sus vecinos que todavía busca administración
     representante = models.ForeignKey(
         Usuario, on_delete=models.PROTECT, related_name='consorcios_administrados',
-        db_column='representante',
+        db_column='representante', blank=True, null=True,
     )
     name_consorcio = models.CharField(max_length=150)
     img_consorcio = models.CharField(max_length=255, blank=True, null=True)
@@ -308,6 +309,11 @@ class PropietarioConsorcio(models.Model):
         Consorcio, on_delete=models.CASCADE, related_name='propietarios', db_column='id_consorcio',
     )
     unidad = models.CharField(max_length=30, blank=True, null=True)  # ej. "4° B"
+    # Unidad funcional con su coeficiente (para las expensas). El texto de arriba queda para mostrar.
+    unidad_funcional = models.ForeignKey(
+        'UnidadFuncional', on_delete=models.SET_NULL, related_name='ocupantes',
+        db_column='id_unidad', blank=True, null=True,
+    )
 
     class Meta:
         db_table = 'propietario_consorcio'
@@ -1094,3 +1100,768 @@ class DocumentoConsorcio(models.Model):
 
     def __str__(self):
         return f"{self.titulo} — {self.consorcio}"
+
+
+class BusquedaAdministracion(models.Model):
+    """
+    Marketplace de consorcios: edificios que publican que buscan administración.
+    La dirección se usa para mostrar el edificio en Google Maps dentro de su ficha.
+    """
+    TEMAS = ['blue', 'indigo', 'green', 'slate', 'teal', 'sky', 'amber', 'orange', 'rose', 'lime', 'cyan', 'red']
+
+    id_busqueda = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=150)
+    direccion = models.CharField(max_length=255, help_text='Calle, número y localidad, tal como se busca en Google Maps')
+    zona = models.CharField(max_length=120, help_text='Barrio y ciudad, para mostrar en la tarjeta')
+    resumen = models.CharField(max_length=255)
+    descripcion = models.TextField(blank=True, null=True)
+    unidades = models.PositiveIntegerField(default=0)
+    pisos = models.PositiveIntegerField(blank=True, null=True)
+    antiguedad = models.PositiveIntegerField(blank=True, null=True, help_text='Años del edificio')
+    amenities = models.CharField(max_length=255, blank=True, null=True, help_text='Separados por coma')
+    contacto = models.CharField(max_length=150, blank=True, null=True, help_text='Quién publica (por ejemplo, el consejo de propietarios)')
+    postulaciones = models.PositiveIntegerField(default=0)
+    # Edificio ya cargado en CONSORA (alta pedida por sus vecinos) que todavía no tiene administración
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.SET_NULL, related_name='busquedas_administracion',
+        db_column='id_consorcio', blank=True, null=True,
+    )
+    icono = models.CharField(max_length=40, default='bi-building')
+    tema = models.CharField(max_length=20, default='blue')
+    activa = models.BooleanField(default=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'busqueda_administracion'
+        ordering = ['id_busqueda']
+
+    def __str__(self):
+        return f"{self.nombre} ({self.zona})"
+
+
+# ---------------------------------------------------------------------------
+# Expensas: unidades funcionales, liquidación mensual, cargos y pagos de los propietarios
+# ---------------------------------------------------------------------------
+
+class UnidadFuncional(models.Model):
+    """Departamento, local o cochera de un consorcio, con su coeficiente (porcentaje de los gastos
+    que le toca pagar). Los coeficientes de las unidades activas de un consorcio suman 100."""
+    DEPARTAMENTO = 'departamento'
+    LOCAL = 'local'
+    COCHERA = 'cochera'
+    BAULERA = 'baulera'
+    OTRO = 'otro'
+    TIPOS = [(DEPARTAMENTO, 'Departamento'), (LOCAL, 'Local'), (COCHERA, 'Cochera'),
+             (BAULERA, 'Baulera'), (OTRO, 'Otro')]
+
+    id_unidad = models.AutoField(primary_key=True)
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.CASCADE, related_name='unidades_funcionales', db_column='id_consorcio',
+    )
+    nombre = models.CharField(max_length=30)                    # "4° B", "Local 1", "Cochera 12"
+    piso = models.CharField(max_length=10, blank=True, null=True)
+    tipo = models.CharField(max_length=12, choices=TIPOS, default=DEPARTAMENTO)
+    superficie = models.DecimalField(max_digits=8, decimal_places=2, blank=True, null=True)  # m²
+    coeficiente = models.DecimalField(max_digits=7, decimal_places=4)                         # %: 3.8500
+    activa = models.BooleanField(default=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'unidad_funcional'
+        ordering = ['consorcio', 'nombre']
+        constraints = [
+            models.UniqueConstraint(fields=['consorcio', 'nombre'], name='uq_unidad_funcional_nombre'),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} · {self.consorcio} ({self.coeficiente} %)"
+
+
+class CuentaBancariaConsorcio(models.Model):
+    """Cuenta a la que los propietarios transfieren las expensas."""
+    id_cuenta_bancaria = models.AutoField(primary_key=True)
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.CASCADE, related_name='cuentas_bancarias', db_column='id_consorcio',
+    )
+    banco = models.CharField(max_length=100)
+    titular = models.CharField(max_length=150)
+    cuit = models.CharField('CUIT', max_length=13)
+    cbu = models.CharField('CBU/CVU', max_length=22)
+    alias = models.CharField(max_length=60, blank=True, null=True)
+    principal = models.BooleanField(default=True)   # la que se muestra para pagar
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'cuenta_bancaria_consorcio'
+        ordering = ['-principal', 'banco']
+
+    def __str__(self):
+        return f"{self.banco} · {self.alias or self.cbu} ({self.consorcio})"
+
+
+class RubroExpensa(models.Model):
+    """Rubro de gasto que aparece en la liquidación: sueldos, servicios, abonos, fondo de reserva..."""
+    ORDINARIA = 'ordinaria'
+    EXTRAORDINARIA = 'extraordinaria'
+    GRUPOS = [(ORDINARIA, 'Ordinarias'), (EXTRAORDINARIA, 'Extraordinarias')]
+
+    id_rubro = models.AutoField(primary_key=True)
+    codigo = models.CharField(max_length=30, unique=True)
+    nombre = models.CharField(max_length=120)
+    grupo = models.CharField(max_length=15, choices=GRUPOS, default=ORDINARIA)
+    icono = models.CharField(max_length=40, default='bi-receipt')
+    orden = models.PositiveSmallIntegerField(default=0)
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'rubro_expensa'
+        ordering = ['grupo', 'orden', 'id_rubro']
+
+    def __str__(self):
+        return f"{self.nombre} ({self.get_grupo_display()})"
+
+
+class LiquidacionExpensa(models.Model):
+    """Liquidación mensual de un consorcio: los gastos del mes, que al emitirse se reparten
+    entre las unidades según su coeficiente (una ExpensaUnidad por unidad)."""
+    BORRADOR = 'borrador'
+    EMITIDA = 'emitida'
+    CERRADA = 'cerrada'
+    ESTADOS = [(BORRADOR, 'Borrador'), (EMITIDA, 'Emitida'), (CERRADA, 'Cerrada')]
+
+    id_liquidacion = models.AutoField(primary_key=True)
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.CASCADE, related_name='liquidaciones', db_column='id_consorcio',
+    )
+    periodo = models.DateField(help_text='Primer día del mes liquidado')
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=BORRADOR)
+    primer_vencimiento = models.DateField()
+    segundo_vencimiento = models.DateField(blank=True, null=True)
+    # % que se suma si se paga entre el 1.er y el 2.º vencimiento
+    recargo_segundo_vencimiento = models.DecimalField(max_digits=5, decimal_places=2, default=3)
+    # % mensual que se cobra sobre lo que quedó sin pagar de liquidaciones anteriores
+    interes_mora = models.DecimalField(max_digits=5, decimal_places=2, default=3)
+    notas = models.TextField(blank=True, null=True)
+    creada_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='liquidaciones_creadas',
+        db_column='creada_por', blank=True, null=True,
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+    emitida_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='liquidaciones_emitidas',
+        db_column='emitida_por', blank=True, null=True,
+    )
+    emitida_en = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'liquidacion_expensa'
+        ordering = ['-periodo']
+        constraints = [
+            models.UniqueConstraint(fields=['consorcio', 'periodo'], name='uq_liquidacion_consorcio_periodo'),
+        ]
+
+    @property
+    def total_gastos(self):
+        return self.gastos.aggregate(t=models.Sum('importe'))['t'] or 0
+
+    def __str__(self):
+        return f"{self.consorcio} · {self.periodo:%m/%Y} ({self.get_estado_display()})"
+
+
+class GastoLiquidacion(models.Model):
+    """Gasto del edificio incluido en una liquidación. Puede venir de una factura ya cargada."""
+    COEFICIENTE = 'coeficiente'
+    PARTES_IGUALES = 'partes_iguales'
+    PRORRATEOS = [(COEFICIENTE, 'Según coeficiente'), (PARTES_IGUALES, 'En partes iguales')]
+
+    id_gasto = models.AutoField(primary_key=True)
+    liquidacion = models.ForeignKey(
+        LiquidacionExpensa, on_delete=models.CASCADE, related_name='gastos', db_column='id_liquidacion',
+    )
+    rubro = models.ForeignKey(
+        RubroExpensa, on_delete=models.PROTECT, related_name='gastos', db_column='id_rubro',
+    )
+    descripcion = models.CharField(max_length=255)
+    importe = models.DecimalField(max_digits=12, decimal_places=2)
+    prorrateo = models.CharField(max_length=15, choices=PRORRATEOS, default=COEFICIENTE)
+    factura = models.ForeignKey(
+        Factura, on_delete=models.SET_NULL, related_name='gastos_liquidados',
+        db_column='id_factura', blank=True, null=True,
+    )
+    # Gastos que se agregan solos en cada liquidación: el uso de la plataforma, el sueldo fijo y el aporte al fondo de reserva
+    PLATAFORMA = 'plataforma'
+    SUELDO = 'sueldo'
+    FONDO = 'fondo'
+    ORIGENES = [(PLATAFORMA, 'Uso de la plataforma'), (SUELDO, 'Sueldo fijo'), (FONDO, 'Aporte al fondo de reserva')]
+    origen = models.CharField(max_length=12, choices=ORIGENES, blank=True, default='')
+
+    class Meta:
+        db_table = 'gasto_liquidacion'
+        ordering = ['rubro__grupo', 'rubro__orden', 'id_gasto']
+
+    def __str__(self):
+        return f"{self.descripcion} ({self.importe})"
+
+
+class GastosFijosConsorcio(models.Model):
+    """Gastos que la administración fija una vez y se suman solos en cada liquidación del edificio."""
+    id_gastos_fijos = models.AutoField(primary_key=True)
+    consorcio = models.OneToOneField(
+        Consorcio, on_delete=models.CASCADE, related_name='gastos_fijos', db_column='id_consorcio',
+    )
+    sueldo_concepto = models.CharField(max_length=120, default='Sueldo de la administración')
+    sueldo_importe = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Repartir entre los propietarios el costo de CONSORA del edificio (cargo del edificio + parte del plan)
+    incluir_plataforma = models.BooleanField(default=True)
+    # Aporte mensual al fondo de reserva: ninguno, un importe fijo o un % de los gastos ordinarios del mes
+    FONDO_NO = 'no'
+    FONDO_FIJO = 'fijo'
+    FONDO_PORCENTAJE = 'porcentaje'
+    MODOS_FONDO = [(FONDO_NO, 'Sin aporte automático'), (FONDO_FIJO, 'Importe fijo'), (FONDO_PORCENTAJE, '% de los gastos ordinarios')]
+    fondo_modo = models.CharField(max_length=10, choices=MODOS_FONDO, default=FONDO_NO)
+    fondo_valor = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    actualizado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='+', db_column='actualizado_por', blank=True, null=True,
+    )
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'gastos_fijos_consorcio'
+
+    def __str__(self):
+        return f"Gastos fijos · {self.consorcio}"
+
+
+class CargoParticular(models.Model):
+    """Cargo que paga solo una unidad (reserva de un espacio con costo, una multa, un arreglo propio...).
+    Queda pendiente hasta que entra en la próxima liquidación."""
+    id_cargo = models.AutoField(primary_key=True)
+    unidad = models.ForeignKey(
+        UnidadFuncional, on_delete=models.CASCADE, related_name='cargos_particulares', db_column='id_unidad',
+    )
+    liquidacion = models.ForeignKey(
+        LiquidacionExpensa, on_delete=models.SET_NULL, related_name='cargos_particulares',
+        db_column='id_liquidacion', blank=True, null=True,
+    )
+    concepto = models.CharField(max_length=150)
+    importe = models.DecimalField(max_digits=12, decimal_places=2)
+    icono = models.CharField(max_length=40, default='bi-receipt')
+    reserva = models.OneToOneField(
+        Reserva, on_delete=models.SET_NULL, related_name='cargo', db_column='id_reserva', blank=True, null=True,
+    )
+    creado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='cargos_creados',
+        db_column='creado_por', blank=True, null=True,
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'cargo_particular'
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f"{self.concepto} · {self.unidad.nombre} ({self.importe})"
+
+
+class MovimientoFondoReserva(models.Model):
+    """Movimientos del fondo de reserva de un consorcio. El saldo es saldo inicial + aportes − usos.
+    Los aportes se registran al emitir cada liquidación, con lo liquidado en el rubro Fondo de reserva."""
+    SALDO_INICIAL = 'saldo_inicial'
+    APORTE = 'aporte'
+    USO = 'uso'
+    TIPOS = [(SALDO_INICIAL, 'Saldo inicial'), (APORTE, 'Aporte'), (USO, 'Uso')]
+
+    id_movimiento = models.AutoField(primary_key=True)
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.CASCADE, related_name='movimientos_fondo', db_column='id_consorcio',
+    )
+    tipo = models.CharField(max_length=15, choices=TIPOS)
+    importe = models.DecimalField(max_digits=12, decimal_places=2)   # siempre positivo
+    concepto = models.CharField(max_length=255)
+    fecha = models.DateField(default=timezone.localdate)
+    liquidacion = models.OneToOneField(
+        LiquidacionExpensa, on_delete=models.SET_NULL, related_name='aporte_fondo',
+        db_column='id_liquidacion', blank=True, null=True,
+    )
+    comprobante = models.CharField(max_length=255, blank=True, null=True)
+    creado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='+', db_column='creado_por', blank=True, null=True,
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'movimiento_fondo_reserva'
+        ordering = ['-fecha', '-id_movimiento']
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} {self.importe} · {self.consorcio}"
+
+
+class ExpensaUnidad(models.Model):
+    """Lo que le toca pagar a una unidad en una liquidación (la "boleta" de expensas)."""
+    PENDIENTE = 'pendiente'
+    INFORMADA = 'informada'     # el propietario informó una transferencia y falta revisarla
+    PAGADA = 'pagada'
+    ARRASTRADA = 'arrastrada'   # quedó impaga y su saldo pasó a la expensa del mes siguiente
+    ESTADOS = [(PENDIENTE, 'Pendiente'), (INFORMADA, 'Informada, en revisión'), (PAGADA, 'Pagada'),
+               (ARRASTRADA, 'Pasó a la expensa siguiente')]
+
+    id_expensa = models.AutoField(primary_key=True)
+    liquidacion = models.ForeignKey(
+        LiquidacionExpensa, on_delete=models.CASCADE, related_name='expensas', db_column='id_liquidacion',
+    )
+    unidad = models.ForeignKey(
+        UnidadFuncional, on_delete=models.PROTECT, related_name='expensas', db_column='id_unidad',
+    )
+    coeficiente = models.DecimalField(max_digits=7, decimal_places=4)   # el de la unidad al liquidar
+    ordinarias = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    extraordinarias = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    particulares = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    saldo_anterior = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    intereses = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE)
+    pagada_en = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'expensa_unidad'
+        ordering = ['-liquidacion__periodo', 'unidad__nombre']
+        constraints = [
+            models.UniqueConstraint(fields=['liquidacion', 'unidad'], name='uq_expensa_liquidacion_unidad'),
+        ]
+        indexes = [models.Index(fields=['unidad', 'estado'], name='idx_expensa_unidad_estado')]
+
+    @property
+    def pagado(self):
+        return self.pagos.filter(estado=PagoExpensa.APROBADO).aggregate(t=models.Sum('importe'))['t'] or 0
+
+    def __str__(self):
+        return f"{self.unidad.nombre} · {self.liquidacion.periodo:%m/%Y} ({self.total})"
+
+
+class PagoExpensa(models.Model):
+    """Pago de una expensa: por Mercado Pago (se aprueba solo), transferencia informada por el
+    propietario (la revisa la administración) o efectivo registrado por la administración."""
+    MERCADO_PAGO = 'mercado_pago'
+    TRANSFERENCIA = 'transferencia'
+    EFECTIVO = 'efectivo'
+    OTRO = 'otro'
+    MEDIOS = [(MERCADO_PAGO, 'Mercado Pago'), (TRANSFERENCIA, 'Transferencia'), (EFECTIVO, 'Efectivo'), (OTRO, 'Otro')]
+    EN_REVISION = 'en_revision'
+    APROBADO = 'aprobado'
+    RECHAZADO = 'rechazado'
+    ESTADOS = [(EN_REVISION, 'En revisión'), (APROBADO, 'Aprobado'), (RECHAZADO, 'Rechazado')]
+
+    id_pago = models.AutoField(primary_key=True)
+    expensa = models.ForeignKey(
+        ExpensaUnidad, on_delete=models.CASCADE, related_name='pagos', db_column='id_expensa',
+    )
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='pagos_expensas',
+        db_column='id_user', blank=True, null=True,
+    )
+    importe = models.DecimalField(max_digits=12, decimal_places=2)
+    recargo = models.DecimalField(max_digits=12, decimal_places=2, default=0)   # incluido en el importe
+    medio = models.CharField(max_length=15, choices=MEDIOS)
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=EN_REVISION)
+    fecha_pago = models.DateField()
+    comprobante = models.CharField(max_length=255, blank=True, null=True)   # ruta dentro de MEDIA_ROOT
+    nro_operacion = models.CharField(max_length=60, blank=True, null=True)
+    mp_payment_id = models.CharField(max_length=40, blank=True, null=True, unique=True)
+    revisado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='pagos_expensas_revisados',
+        db_column='revisado_por', blank=True, null=True,
+    )
+    revisado_en = models.DateTimeField(blank=True, null=True)
+    motivo_rechazo = models.CharField(max_length=255, blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'pago_expensa'
+        ordering = ['-fecha_pago', '-id_pago']
+
+    def __str__(self):
+        return f"{self.get_medio_display()} {self.importe} · {self.expensa} ({self.get_estado_display()})"
+
+
+# ---------------------------------------------------------------------------
+# Cartelera (muro de anuncios) de cada edificio
+# ---------------------------------------------------------------------------
+
+class CarteleraConsorcio(models.Model):
+    """Configuración de la cartelera de un edificio. Si un consorcio no tiene fila, está habilitada."""
+    consorcio = models.OneToOneField(
+        Consorcio, on_delete=models.CASCADE, related_name='cartelera', primary_key=True, db_column='id_consorcio',
+    )
+    habilitada = models.BooleanField(default=True)
+    # Si está activo, los avisos de los vecinos quedan pendientes hasta que la administración los apruebe
+    requiere_aprobacion = models.BooleanField(default=False)
+    permite_ventas = models.BooleanField(default=True)
+    actualizada_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='carteleras_configuradas',
+        db_column='actualizada_por', blank=True, null=True,
+    )
+    actualizada_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'cartelera_consorcio'
+
+    def __str__(self):
+        return f"Cartelera de {self.consorcio} ({'habilitada' if self.habilitada else 'deshabilitada'})"
+
+
+class CategoriaCartelera(models.Model):
+    id_categoria = models.AutoField(primary_key=True)
+    codigo = models.CharField(max_length=20, unique=True)
+    nombre = models.CharField(max_length=60)
+    corto = models.CharField(max_length=30)
+    icono = models.CharField(max_length=40)
+    color = models.CharField(max_length=9)
+    fondo = models.CharField(max_length=9)
+    solo_administracion = models.BooleanField(default=False)   # comunicados: solo los publica la administración
+    permite_precio = models.BooleanField(default=False)
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = 'categoria_cartelera'
+        ordering = ['orden', 'id_categoria']
+
+    def __str__(self):
+        return self.nombre
+
+
+class PublicacionCartelera(models.Model):
+    """Aviso de la cartelera: comunicado de la administración o aviso de un vecino."""
+    PENDIENTE = 'pendiente'     # espera aprobación (si la cartelera la pide)
+    PUBLICADA = 'publicada'
+    OCULTA = 'oculta'           # la administración la ocultó a los vecinos sin borrarla
+    ELIMINADA = 'eliminada'     # se conserva para saber quién la borró y por qué
+    ESTADOS = [(PENDIENTE, 'Pendiente de aprobación'), (PUBLICADA, 'Publicada'), (OCULTA, 'Oculta'),
+               (ELIMINADA, 'Eliminada')]
+
+    id_publicacion = models.AutoField(primary_key=True)
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.CASCADE, related_name='publicaciones_cartelera', db_column='id_consorcio',
+    )
+    autor = models.ForeignKey(
+        Usuario, on_delete=models.CASCADE, related_name='publicaciones_cartelera', db_column='id_user',
+    )
+    unidad = models.CharField(max_length=30, blank=True, null=True)   # la del autor al publicar
+    es_administracion = models.BooleanField(default=False)
+    categoria = models.ForeignKey(
+        CategoriaCartelera, on_delete=models.PROTECT, related_name='publicaciones', db_column='id_categoria',
+    )
+    titulo = models.CharField(max_length=120)
+    texto = models.TextField()
+    precio = models.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True)
+    img = models.CharField(max_length=255, blank=True, null=True)   # ruta dentro de MEDIA_ROOT/img/cartelera
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=PUBLICADA)
+    fijada = models.BooleanField(default=False)
+    vence_en = models.DateField(blank=True, null=True)   # pasado este día deja de mostrarse
+    moderada_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='publicaciones_moderadas',
+        db_column='moderada_por', blank=True, null=True,
+    )
+    motivo_moderacion = models.CharField(max_length=255, blank=True, null=True)
+    moderada_en = models.DateTimeField(blank=True, null=True)
+    creada_en = models.DateTimeField(default=timezone.now)
+    editada_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'publicacion_cartelera'
+        ordering = ['-fijada', '-creada_en']
+        indexes = [models.Index(fields=['consorcio', 'estado'], name='idx_cartelera_consorcio_estado')]
+
+    def __str__(self):
+        return f"{self.titulo} — {self.consorcio}"
+
+
+class ReaccionCartelera(models.Model):
+    """"Me sirve" de un vecino en un aviso (uno por persona)."""
+    id_reaccion = models.AutoField(primary_key=True)
+    publicacion = models.ForeignKey(
+        PublicacionCartelera, on_delete=models.CASCADE, related_name='reacciones', db_column='id_publicacion',
+    )
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.CASCADE, related_name='reacciones_cartelera', db_column='id_user',
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'reaccion_cartelera'
+        constraints = [
+            models.UniqueConstraint(fields=['publicacion', 'usuario'], name='uq_reaccion_cartelera'),
+        ]
+
+    def __str__(self):
+        return f"{self.usuario.name_surname} → {self.publicacion.titulo}"
+
+
+# ---------------------------------------------------------------------------
+# Notificaciones (la campana): un aviso por persona, con su link y si ya lo leyó
+# ---------------------------------------------------------------------------
+
+class Notificacion(models.Model):
+    TIPOS = [(t, t.capitalize()) for t in (
+        'reclamo', 'expensa', 'pago', 'cartelera', 'votacion', 'reunion', 'reserva', 'contrato', 'chat', 'sistema')]
+
+    id_notificacion = models.AutoField(primary_key=True)
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.CASCADE, related_name='notificaciones', db_column='id_user',
+    )
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.CASCADE, related_name='notificaciones',
+        db_column='id_consorcio', blank=True, null=True,
+    )
+    tipo = models.CharField(max_length=12, choices=TIPOS, default='sistema')
+    titulo = models.CharField(max_length=150)
+    texto = models.CharField(max_length=255, blank=True, null=True)
+    link = models.CharField(max_length=255, blank=True, null=True)   # ruta relativa, ej. /app/expensas
+    leida_en = models.DateTimeField(blank=True, null=True)
+    creada_en = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'notificacion'
+        ordering = ['-creada_en']
+        indexes = [models.Index(fields=['usuario', 'leida_en'], name='idx_notificacion_usuario_leida')]
+
+    @property
+    def leida(self):
+        return self.leida_en is not None
+
+    def __str__(self):
+        return f"{self.titulo} → {self.usuario.name_surname}"
+
+
+# ---------------------------------------------------------------------------
+# Suscripción a CONSORA (lo que pagan administradores y proveedores por usar el sistema)
+# ---------------------------------------------------------------------------
+
+class PlanSuscripcion(models.Model):
+    ADMINISTRADOR = 'administrador'
+    PROVEEDOR = 'proveedor'
+    DESTINATARIOS = [(ADMINISTRADOR, 'Administración'), (PROVEEDOR, 'Proveedor')]
+
+    id_plan = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=30)                      # Base / Bronce, Oro
+    destinatario = models.CharField(max_length=15, choices=DESTINATARIOS)
+    precio_mensual = models.DecimalField(max_digits=12, decimal_places=2)   # sin IVA
+    precio_asistente = models.DecimalField(max_digits=12, decimal_places=2, default=0)  # por asistente, sin IVA
+    # Cargo mensual por cada edificio administrado, sin IVA (solo administraciones)
+    precio_edificio = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    descripcion = models.CharField(max_length=255, blank=True, null=True)
+    activo = models.BooleanField(default=True)
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = 'plan_suscripcion'
+        ordering = ['destinatario', 'orden']
+        constraints = [
+            models.UniqueConstraint(fields=['destinatario', 'nombre'], name='uq_plan_destinatario_nombre'),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} ({self.get_destinatario_display()})"
+
+
+class Suscripcion(models.Model):
+    ACTIVA = 'activa'
+    SUSPENDIDA = 'suspendida'   # por falta de pago
+    CANCELADA = 'cancelada'
+    ESTADOS = [(ACTIVA, 'Activa'), (SUSPENDIDA, 'Suspendida'), (CANCELADA, 'Cancelada')]
+
+    id_suscripcion = models.AutoField(primary_key=True)
+    usuario = models.OneToOneField(
+        Usuario, on_delete=models.CASCADE, related_name='suscripcion', db_column='id_user',
+    )
+    plan = models.ForeignKey(
+        PlanSuscripcion, on_delete=models.PROTECT, related_name='suscripciones', db_column='id_plan',
+    )
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=ACTIVA)
+    desde = models.DateField(default=timezone.localdate)
+    dia_vencimiento = models.PositiveSmallIntegerField(default=10)   # vence ese día del mes siguiente
+    actualizada_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'suscripcion'
+
+    def __str__(self):
+        return f"{self.usuario.name_surname} · {self.plan} ({self.get_estado_display()})"
+
+
+class PagoSuscripcion(models.Model):
+    """Factura mensual de la suscripción. Guarda los importes del momento (si cambia el precio
+    del plan, lo ya facturado no cambia)."""
+    PENDIENTE = 'pendiente'
+    PAGADO = 'pagado'
+    ANULADO = 'anulado'
+    ESTADOS = [(PENDIENTE, 'Pendiente'), (PAGADO, 'Pagado'), (ANULADO, 'Anulado')]
+
+    id_pago_suscripcion = models.AutoField(primary_key=True)
+    suscripcion = models.ForeignKey(
+        Suscripcion, on_delete=models.CASCADE, related_name='pagos', db_column='id_suscripcion',
+    )
+    periodo = models.DateField(help_text='Primer día del mes facturado')
+    plan_nombre = models.CharField(max_length=30)
+    precio_plan = models.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True)
+    edificios = models.PositiveSmallIntegerField(default=0)
+    precio_edificio = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    asistentes = models.PositiveSmallIntegerField(default=0)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    iva = models.DecimalField(max_digits=12, decimal_places=2)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    vencimiento = models.DateField()
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE)
+    medio = models.CharField(max_length=15, choices=PagoExpensa.MEDIOS, blank=True, null=True)
+    mp_payment_id = models.CharField(max_length=40, blank=True, null=True, unique=True)
+    pagado_en = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'pago_suscripcion'
+        ordering = ['-periodo']
+        constraints = [
+            models.UniqueConstraint(fields=['suscripcion', 'periodo'], name='uq_pago_suscripcion_periodo'),
+        ]
+
+    def __str__(self):
+        return f"{self.suscripcion.usuario.name_surname} · {self.periodo:%m/%Y} ({self.get_estado_display()})"
+
+
+# ---------------------------------------------------------------------------
+# Alta de administraciones con verificación
+# ---------------------------------------------------------------------------
+
+class SolicitudAdministrador(models.Model):
+    """Pedido de alta de una administración. El administrador del sistema revisa el certificado y la aprueba
+    o la rechaza; si la aprueba, se le manda un enlace por mail para completar los datos y ahí se crea la cuenta."""
+    PENDIENTE = 'pendiente'
+    APROBADA = 'aprobada'
+    RECHAZADA = 'rechazada'
+    COMPLETADA = 'completada'
+    ESTADOS = [(PENDIENTE, 'Pendiente de revisión'), (APROBADA, 'Aprobada, falta completar los datos'),
+               (RECHAZADA, 'Rechazada'), (COMPLETADA, 'Cuenta creada')]
+
+    id_solicitud = models.AutoField(primary_key=True)
+    name_surname = models.CharField(max_length=150)
+    mail = models.EmailField(max_length=150)
+    password = models.CharField(max_length=255)   # hash, se pasa tal cual a la cuenta
+    dni = models.CharField(max_length=20)
+    phone = models.CharField(max_length=30, blank=True, null=True)
+    matricula = models.CharField(max_length=50)
+    ente_otorgante = models.CharField(max_length=150)
+    certificado = models.CharField(max_length=255)   # docs/certificados/...
+    acepto_terminos_en = models.DateTimeField()
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=PENDIENTE)
+    motivo_rechazo = models.CharField(max_length=255, blank=True, null=True)
+    revisada_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='+', db_column='revisada_por', blank=True, null=True,
+    )
+    revisada_en = models.DateTimeField(blank=True, null=True)
+    token = models.CharField(max_length=64, unique=True, blank=True, null=True)
+    token_vence = models.DateTimeField(blank=True, null=True)
+    usuario = models.OneToOneField(
+        Usuario, on_delete=models.SET_NULL, related_name='solicitud_alta', db_column='id_user', blank=True, null=True,
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'solicitud_administrador'
+        ordering = ['-creada_en']
+
+    def __str__(self):
+        return f"{self.name_surname} ({self.mail}) · {self.estado}"
+
+
+class SolicitudEdificio(models.Model):
+    """Pedido de alta de un edificio que hace uno de sus vecinos, con un mail por unidad. Si el administrador
+    del sistema la aprueba se crean el consorcio y sus unidades, y a cada mail le llega un enlace para crear su cuenta."""
+    PENDIENTE = 'pendiente'
+    APROBADA = 'aprobada'
+    RECHAZADA = 'rechazada'
+    ESTADOS = [(PENDIENTE, 'Pendiente de revisión'), (APROBADA, 'Aprobada'), (RECHAZADA, 'Rechazada')]
+
+    id_solicitud = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=150)
+    direccion = models.CharField(max_length=255)
+    localidad = models.CharField(max_length=120)
+    pisos = models.PositiveIntegerField(blank=True, null=True)
+    personas = models.PositiveIntegerField()                       # cuántas personas viven, aproximado
+    antiguedad = models.PositiveIntegerField(blank=True, null=True)
+    cuit = models.CharField(max_length=11, blank=True, null=True)
+    mail_administracion = models.EmailField(max_length=150, blank=True, null=True)   # si ya tiene administración en CONSORA
+    comentarios = models.TextField(blank=True, null=True)
+    solicitante_nombre = models.CharField(max_length=150)
+    solicitante_mail = models.EmailField(max_length=150)
+    solicitante_telefono = models.CharField(max_length=30)
+    solicitante_unidad = models.CharField(max_length=30)
+    acepto_terminos_en = models.DateTimeField()
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=PENDIENTE)
+    motivo_rechazo = models.CharField(max_length=255, blank=True, null=True)
+    revisada_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='+', db_column='revisada_por', blank=True, null=True,
+    )
+    revisada_en = models.DateTimeField(blank=True, null=True)
+    consorcio = models.OneToOneField(
+        Consorcio, on_delete=models.SET_NULL, related_name='solicitud_alta', db_column='id_consorcio', blank=True, null=True,
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'solicitud_edificio'
+        ordering = ['-creada_en']
+
+    def __str__(self):
+        return f"{self.nombre} ({self.direccion}) · {self.estado}"
+
+
+class UnidadSolicitada(models.Model):
+    """Unidad de una solicitud de alta de edificio con el mail de su propietario (uno por unidad)."""
+    id_unidad_solicitada = models.AutoField(primary_key=True)
+    solicitud = models.ForeignKey(
+        SolicitudEdificio, on_delete=models.CASCADE, related_name='unidades', db_column='id_solicitud',
+    )
+    nombre = models.CharField(max_length=30)
+    tipo = models.CharField(max_length=12, choices=UnidadFuncional.TIPOS, default=UnidadFuncional.DEPARTAMENTO)
+    mail = models.EmailField(max_length=150)
+
+    class Meta:
+        db_table = 'unidad_solicitada'
+        ordering = ['id_unidad_solicitada']
+        constraints = [
+            models.UniqueConstraint(fields=['solicitud', 'nombre'], name='uq_unidad_solicitada_nombre'),
+            models.UniqueConstraint(fields=['solicitud', 'mail'], name='uq_unidad_solicitada_mail'),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} · {self.mail}"
+
+
+class InvitacionPropietario(models.Model):
+    """Enlace que le llega a cada propietario de un edificio aprobado para crear su cuenta en su unidad."""
+    PENDIENTE = 'pendiente'
+    ACEPTADA = 'aceptada'
+    ESTADOS = [(PENDIENTE, 'Pendiente'), (ACEPTADA, 'Aceptada')]
+
+    id_invitacion = models.AutoField(primary_key=True)
+    consorcio = models.ForeignKey(
+        Consorcio, on_delete=models.CASCADE, related_name='invitaciones', db_column='id_consorcio',
+    )
+    unidad_funcional = models.ForeignKey(
+        UnidadFuncional, on_delete=models.CASCADE, related_name='invitaciones', db_column='id_unidad',
+    )
+    mail = models.EmailField(max_length=150)
+    token = models.CharField(max_length=64, unique=True, blank=True, null=True)
+    vence = models.DateTimeField()
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE)
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='+', db_column='id_user', blank=True, null=True,
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'invitacion_propietario'
+        ordering = ['id_invitacion']
+
+    def __str__(self):
+        return f"{self.mail} → {self.unidad_funcional}"

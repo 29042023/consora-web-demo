@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { DJANGO } from '../api'
+import { api, DJANGO } from '../api'
 import { useSesion } from '../sesion'
 
 // Errores del inicio de sesión con Google (Django vuelve a /app/login?error=codigo)
@@ -8,6 +8,7 @@ const ERRORES_GOOGLE = {
   google_no_configurado: 'El inicio de sesión con Google todavía no está habilitado en el servidor.',
   google_cancelado: 'Cancelaste el inicio de sesión con Google.',
   google_fallo: 'No se pudo iniciar sesión con Google. Probá de nuevo.',
+  google_caido: 'Google no está respondiendo en este momento. Ingresá con tu email y contraseña.',
   google_sin_cuenta: 'No hay una cuenta de Consora con ese mail de Google. Ingresá con tu email y contraseña.',
   cuenta_inactiva: 'Tu cuenta no está activa. Contactá al soporte.',
 }
@@ -24,6 +25,10 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false)
   const [recordar, setRecordar] = useState(false)
   const [conGoogle, setConGoogle] = useState(false)
+  const [googleCaido, setGoogleCaido] = useState(false)
+
+  // Si Google no responde, se puede entrar igual con email y contraseña
+  useEffect(() => { api.get('/estado/').then(r => setGoogleCaido(r.google_caido)).catch(() => {}) }, [])
 
   const entrarConGoogle = () => {
     setConGoogle(true)
@@ -76,7 +81,13 @@ export default function Login() {
 
           {error && <div className="alert alert-danger py-2 small">{error}</div>}
 
-          <button type="button" className="google-btn" onClick={entrarConGoogle} disabled={conGoogle}>
+          {googleCaido && (
+            <div className="google-caido-login">
+              <i className="bi bi-exclamation-triangle-fill" />
+              <span>El ingreso con Google no está disponible en este momento. <strong>Ingresá con tu email y contraseña.</strong></span>
+            </div>
+          )}
+          <button type="button" className="google-btn" onClick={entrarConGoogle} disabled={conGoogle || googleCaido}>
             {conGoogle
               ? <><span className="spinner-border spinner-border-sm" /><span>Conectando con Google…</span></>
               : <><span className="google-icon">G</span><span>Continuar con Google</span></>}

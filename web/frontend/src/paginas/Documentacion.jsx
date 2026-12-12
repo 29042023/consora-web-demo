@@ -5,6 +5,7 @@ import { Cargando, ErrorCarga, Vacio } from '../componentes/Cargando'
 import { useAvisos, useTitulo } from '../componentes/Layout'
 import Modal from '../componentes/Modal'
 import { fecha, iconoArchivo, plural } from '../formatos'
+import SelectorEdificio from '../componentes/SelectorEdificio'
 
 /*
  * Documentación de los edificios: en un solo lugar, los documentos propios del edificio (reglamento,
@@ -80,9 +81,7 @@ function SubirDocumento({ abierto, onCerrar, datos, onSubido }) {
       <div className="row g-3 mb-3">
         <div className="col-md-5">
           <label className="form-label">Edificio</label>
-          <select className="form-select" value={f.consorcio} onChange={e => set('consorcio', e.target.value)}>
-            {datos.mis_consorcios.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          <SelectorEdificio consorcios={datos.mis_consorcios} valor={f.consorcio} onCambiar={v => set('consorcio', v)} />
         </div>
         <div className="col-md-7">
           <label className="form-label">Título</label>
@@ -182,10 +181,7 @@ export default function Documentacion() {
 
       <div className="vote-filters">
         {datos.mis_consorcios.length > 1 && (
-          <select className="form-select form-select-sm w-auto" value={params.get('consorcio') || ''} onChange={e => filtro('consorcio', e.target.value)}>
-            <option value="">Todos los edificios</option>
-            {datos.mis_consorcios.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          <SelectorEdificio consorcios={datos.mis_consorcios} valor={params.get('consorcio') || ''} onCambiar={v => filtro('consorcio', v)} vacio="Todos los edificios" flotante compacto />
         )}
         <input type="search" className="form-control form-control-sm" style={{ maxWidth: 260 }} placeholder="Buscar por nombre o título" value={q} onChange={e => setQ(e.target.value)} />
       </div>

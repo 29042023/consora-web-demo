@@ -17,21 +17,24 @@ Including another URLconf
 import os
 
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.static import serve
 
+from web import estado, seguridad
+
+# Error del servidor: si fue la base de datos, se muestra la pantalla de mantenimiento
+handler500 = estado.error_500
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('web.urls')),
+    # Documentos: solo con sesión y si el usuario tiene relación con el archivo
+    path('archivos/<path:ruta>', seguridad.archivo, name='archivo'),
 ]
 
-# Archivos subidos: en desarrollo los sirve Django. En producción, si no se usa Cloudflare R2
-# (R2_BUCKET sin definir), también los sirve Django desde el disco del servidor.
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-elif not os.environ.get('R2_BUCKET'):
-    urlpatterns += [
-        re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
-    ]
+# En desarrollo Django sirve las imágenes subidas (fotos de perfil, consorcios, publicaciones).
+# La carpeta docs/ no se sirve directo: los documentos salen solo por /archivos/.
+# En producción sin Cloudflare R2 (R2_BUCKET sin definir) también las sirve Django desde el disco del servidor.
+if settings.DEBUG or not os.environ.get('R2_BUCKET'):
+    urlpatterns += [re_path(r'^media/(?P<path>img/.*)$', serve, {'document_root': settings.MEDIA_ROOT})]
