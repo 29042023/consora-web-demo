@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CONSORA · Manual del usuario</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -119,6 +120,26 @@ tr:nth-child(even) td { background: #FAFBFD; }
   .menu-boton { display: inline-flex; gap: 8px; align-items: center; background: #5FD8C0; color: #0B2B55; border: 0; border-radius: 8px; padding: 8px 14px; font: 700 14px Montserrat, Arial, sans-serif; cursor: pointer; }
   .menu-cuerpo { display: none; max-height: 70vh; overflow-y: auto; margin-top: 8px; }
   body.menu-abierto .menu-cuerpo { display: block; }
+}
+@media screen and (max-width: 700px) {
+  body { padding: 60px 8px 16px; font-size: 15px; }
+  section { padding: 22px 16px; border-radius: 8px; margin-bottom: 14px; overflow-wrap: break-word; }
+  .portada { min-height: 0; padding: 36px 20px; }
+  .portada .logo { width: 100%; max-width: 300px; box-sizing: border-box; padding: 14px 18px; margin-bottom: 26px; border-radius: 16px; }
+  .portada h1 { font-size: 30px; }
+  .portada .sub { font-size: 16px; max-width: none; }
+  .portada .pie { margin-top: 28px; }
+  .portada .circulo { display: none; }
+  .shot { width: 100%; }
+  .ingreso { grid-template-columns: 1fr !important; }
+  .ingreso .telefono { margin: 0 auto; }
+  .telefonos { flex-wrap: wrap; gap: 14px; }
+  .telefono { width: 42%; min-width: 130px; }
+  table { display: block; overflow-x: auto; font-size: 13px; }
+  .roles-svg { width: 100%; }
+  img, svg, video { max-width: 100%; height: auto; }
+  .flujo { flex-direction: column; }
+  .flecha { width: auto; height: 28px; transform: rotate(90deg); }
 }
 </style>
 </head>
