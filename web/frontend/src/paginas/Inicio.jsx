@@ -312,7 +312,7 @@ function InicioSistema() {
   useTitulo('Inicio', 'Equipo de CONSORA')
   if (error) return <ErrorCarga error={error} />
   if (!d) return <Cargando />
-  const altas = d.solicitudes_administracion + d.solicitudes_edificio
+  const altas = d.solicitudes_administracion + d.solicitudes_edificio + d.solicitudes_proveedor
   return (
     <>
       <div className="row g-3 mb-4">
@@ -340,7 +340,8 @@ function InicioSistema() {
             {[['bi-building', 'Administraciones activas', d.administraciones], ['bi-buildings', 'Edificios', d.edificios],
               ['bi-people', 'Propietarios y residentes activos', d.propietarios], ['bi-person-workspace', 'Proveedores activos', d.proveedores],
               ['bi-person-check', 'Altas de administraciones pendientes', d.solicitudes_administracion],
-              ['bi-house-add', 'Altas de edificios pendientes', d.solicitudes_edificio]].map(([i, t, v]) => (
+              ['bi-house-add', 'Altas de edificios pendientes', d.solicitudes_edificio],
+              ['bi-tools', 'Altas de proveedores pendientes', d.solicitudes_proveedor]].map(([i, t, v]) => (
               <div key={t} className="d-flex justify-content-between align-items-center py-2 border-bottom">
                 <span><i className={'bi ' + i + ' me-2 text-primary'} />{t}</span><strong>{v}</strong>
               </div>

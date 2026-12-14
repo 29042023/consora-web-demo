@@ -2089,3 +2089,41 @@ class ConsultaSoporte(models.Model):
 
     def __str__(self):
         return f'{self.asunto} ({self.mail})'
+
+
+class SolicitudProveedor(models.Model):
+    """Pedido de alta de un proveedor. El administrador del sistema revisa sus datos y la aprueba o la rechaza;
+    si la aprueba, se crean la cuenta de proveedor y su perfil del Marketplace y le llega un mail para ingresar."""
+    PENDIENTE = 'pendiente'
+    APROBADA = 'aprobada'
+    RECHAZADA = 'rechazada'
+    ESTADOS = [(PENDIENTE, 'Pendiente de revisión'), (APROBADA, 'Aprobada, cuenta creada'), (RECHAZADA, 'Rechazada')]
+
+    id_solicitud = models.AutoField(primary_key=True)
+    name_surname = models.CharField(max_length=150)
+    mail = models.EmailField(max_length=150)
+    password = models.CharField(max_length=255)   # hash, se pasa tal cual a la cuenta
+    dni = models.CharField(max_length=20)          # DNI o CUIT, solo números
+    phone = models.CharField(max_length=30)
+    servicio = models.CharField(max_length=100)    # rubro: plomería, electricidad, limpieza...
+    zona = models.CharField(max_length=150)        # dónde trabaja
+    descripcion = models.TextField()
+    link = models.URLField(max_length=255, blank=True, null=True)
+    acepto_terminos_en = models.DateTimeField()
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=PENDIENTE)
+    motivo_rechazo = models.CharField(max_length=255, blank=True, null=True)
+    revisada_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='+', db_column='revisada_por', blank=True, null=True,
+    )
+    revisada_en = models.DateTimeField(blank=True, null=True)
+    usuario = models.OneToOneField(
+        Usuario, on_delete=models.SET_NULL, related_name='solicitud_proveedor', db_column='id_user', blank=True, null=True,
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'solicitud_proveedor'
+        ordering = ['-creada_en']
+
+    def __str__(self):
+        return f"{self.name_surname} ({self.servicio}) · {self.estado}"

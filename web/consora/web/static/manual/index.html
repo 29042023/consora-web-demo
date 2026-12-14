@@ -172,7 +172,7 @@ tr:nth-child(even) td { background: #FAFBFD; }
   <div class="eyebrow" style="color:#5FD8C0">Gestión inteligente de consorcios</div>
   <h1>Manual del usuario</h1>
   <p class="sub">Guía paso a paso de la plataforma web y de la aplicación mobile para administraciones, asistentes, propietarios y proveedores.</p>
-  <p class="pie">Versión 1.8 · Diciembre de 2026 · Franco Tomás Russo</p>
+  <p class="pie">Versión 1.9 · Diciembre de 2026 · Franco Tomás Russo</p>
 </section>
 
 <!-- ======================= ÍNDICE ======================= -->
@@ -258,9 +258,9 @@ tr:nth-child(even) td { background: #FAFBFD; }
     <li><b>Propietario o residente:</b> lo da de alta la administración de su edificio, con su correo. Si el edificio todavía no está en CONSORA, cualquier vecino puede pedir el alta del edificio (ver más abajo).</li>
     <li><b>Asistente:</b> lo crea la administración desde la sección Asistentes.</li>
     <li><b>Administración:</b> se registra en la web y pasa por una verificación de su matrícula antes de que se cree la cuenta.</li>
-    <li><b>Proveedor:</b> la cuenta la habilita el equipo de CONSORA.</li>
+    <li><b>Proveedor:</b> se registra en la web con el servicio que ofrece y su zona de trabajo, y el equipo de CONSORA revisa los datos antes de crear la cuenta.</li>
   </ul>
-  <p>Las cuentas no se crean solas: al tocar <b>Crear cuenta</b> en el registro, un aviso explica que la cuenta la habilita el equipo de CONSORA, sea cual sea el tipo de usuario.</p>
+  <p>Las cuentas no se crean solas: la administración y el proveedor envían una solicitud, que revisa el equipo de CONSORA, y al propietario un aviso le explica que su cuenta la habilita el equipo de CONSORA junto con la administración de su edificio.</p>
   <div class="nota"><b>Campos obligatorios</b>Ningún formulario de la web ni de la aplicación se envía con un campo obligatorio vacío, incluida la casilla de los términos y condiciones. El campo que falta se marca en rojo con el mensaje «Completá este campo» y, en la aplicación, el cuadro queda abierto hasta completarlo. Solo pueden quedar vacíos los campos que dicen <b>opcional</b>, como el teléfono, el DNI y la fecha de nacimiento de tu perfil.</div>
   <p><b>Registrarse como administración</b></p>
   <ol>
@@ -273,6 +273,14 @@ tr:nth-child(even) td { background: #FAFBFD; }
   <p>El equipo de CONSORA revisa que los datos coincidan con el certificado. Si la solicitud se aprueba, te llega un correo con un enlace (vale 7 días) para <b>completar tu cuenta</b>: teléfono, fecha de nacimiento y, si querés, la fecha de alta de la matrícula y una foto. Al tocar <b>Crear mi cuenta</b> la cuenta queda lista y entrás directamente.</p>
   <figure><div class="shot"><img src="img/web/registro_completar.jpg" alt="Completar la cuenta"></div><figcaption>Último paso: completar los datos con el enlace del correo.</figcaption></figure>
   <div class="nota"><b>Si la solicitud no se acepta</b>Te llega un correo con el motivo (por ejemplo, que la matrícula no coincide con el certificado). Corregí los datos y enviá una nueva solicitud desde Registrarme.</div>
+  <p><b>Registrarse como proveedor</b></p>
+  <ol>
+    <li>En la pantalla de ingreso tocá <b>Registrarme</b> y elegí <b>Proveedor</b> en Tipo de usuario.</li>
+    <li>Completá tu nombre o el de tu empresa, tu correo, tu <b>DNI o CUIT</b>, tu teléfono, el <b>servicio que ofrecés</b>, tu <b>zona de trabajo</b> y qué trabajos hacés. La web o red social es opcional.</li>
+    <li>Elegí una contraseña de 8 caracteres o más, con letras y números, aceptá los términos y condiciones y la política de privacidad, y tocá <b>Enviar solicitud</b>.</li>
+  </ol>
+  <figure><div class="shot"><img src="img/web/registro_proveedor.jpg" alt="Registro de un proveedor"></div><figcaption>Registro de un proveedor con su servicio y su zona.</figcaption></figure>
+  <p>El equipo de CONSORA revisa tus datos. Si aprueba la solicitud, te llega un correo: ya podés ingresar con tu correo y la contraseña que elegiste, y tu perfil aparece en el Marketplace con el servicio, la zona y la descripción. Desde <b>Mi perfil del Marketplace</b> podés sumar fotos de tus trabajos.</p>
   <p><b>Sumar tu edificio</b></p>
   <p>Si tu edificio todavía no usa CONSORA, podés pedir el alta desde <b>Sumá tu edificio</b>, en el pie de la web, o desde Registrarme eligiendo Propietario o residente.</p>
   <ol>
@@ -798,12 +806,14 @@ tr:nth-child(even) td { background: #FAFBFD; }
   <div class="nota"><b>Cambios en el mes</b>Si sumás un edificio o un asistente antes de pagar, la suscripción pendiente se recalcula. Los meses ya pagados conservan el importe con el que se cobraron.</div>
 
   <h3 id="administracion-administrador-del-sistema">Administrador del sistema</h3>
-  <p>El <b>administrador del sistema</b> es el equipo de CONSORA. No gestiona edificios, así que su menú tiene solo lo que le corresponde: <b>Inicio</b>, <b>Solicitudes de alta</b>, <b>Planes y precios</b> y <b>Consultas</b>; el <b>Marketplace</b> de proveedores y de edificios, para consultarlo, y el <b>Chat</b>. Si abre otra sección, vuelve al inicio. El inicio muestra las solicitudes de alta pendientes, las consultas sin responder y los números de la plataforma.</p>
+  <p>El <b>administrador del sistema</b> es el equipo de CONSORA. No gestiona edificios, así que su menú tiene solo lo que le corresponde: <b>Inicio</b>, <b>Solicitudes de alta</b>, <b>Planes y precios</b> y <b>Consultas</b>; el <b>Marketplace</b> completo (proveedores, administraciones y edificios), para consultarlo, y el <b>Chat</b>. Si abre otra sección, vuelve al inicio. El inicio muestra las solicitudes de alta pendientes, las consultas sin responder y los números de la plataforma.</p>
   <figure><div class="shot"><img src="img/web/sistema_inicio.jpg" alt="Inicio del administrador del sistema"></div><figcaption>Inicio del administrador del sistema.</figcaption></figure>
-  <p>En la aplicación tiene las pestañas <b>Altas</b>, <b>Marketplace</b> y <b>Chats</b>. Los planes y las consultas se manejan desde la web.</p>
+  <p>En <b>Marketplace › Administraciones</b> ve las administraciones que trabajan con CONSORA: cada tarjeta muestra la matrícula, la descripción de su perfil y cuántos edificios administra, y al tocarla se abre su perfil. En los perfiles puede escribir por el chat, pero no deja reseñas ni se postula a los edificios.</p>
+  <figure><div class="shot"><img src="img/web/sistema_marketplace_administraciones.jpg" alt="Marketplace de administraciones"></div><figcaption>Marketplace de administraciones, solo para el equipo de CONSORA.</figcaption></figure>
+  <p>En la aplicación tiene las pestañas <b>Altas</b>, <b>Marketplace</b> y <b>Chats</b>. Los planes, las consultas y el Marketplace de administraciones se manejan desde la web.</p>
 
   <h3 id="administracion-altas-de-administraciones">Solicitudes de alta</h3>
-  <p>Esta sección es del <b>administrador del sistema</b> (el equipo de CONSORA). En el menú, <b>Sistema › Solicitudes de alta</b> tiene dos pestañas: <b>Administraciones</b>, con las administraciones que se registraron, y <b>Edificios</b>, con los edificios que pidieron sus vecinos. Cada una se separa en pendientes, aprobadas y rechazadas. Cuando llega una nueva, se avisa con una notificación y por correo.</p>
+  <p>Esta sección es del <b>administrador del sistema</b> (el equipo de CONSORA). En el menú, <b>Sistema › Solicitudes de alta</b> tiene tres pestañas: <b>Administraciones</b>, con las administraciones que se registraron; <b>Proveedores</b>, con los proveedores que pidieron sumarse, y <b>Edificios</b>, con los edificios que pidieron sus vecinos. Cada una se separa en pendientes, aprobadas y rechazadas. Cuando llega una nueva, se avisa con una notificación y por correo.</p>
   <figure><div class="shot"><img src="img/web/sistema_solicitudes.jpg" alt="Altas de administraciones"></div><figcaption>Solicitudes de administraciones para verificar.</figcaption></figure>
   <ol>
     <li>Abrí el certificado con <b>Ver archivo</b> y comprobá que el nombre, el DNI y la matrícula coincidan.</li>
@@ -811,6 +821,13 @@ tr:nth-child(even) td { background: #FAFBFD; }
     <li>O tocá <b>Rechazar</b> y escribí el motivo: se lo mandamos por correo para que corrija los datos y lo intente de nuevo.</li>
   </ol>
   <p>Si el enlace de una solicitud aprobada venció sin que se completen los datos, tocá <b>Reenviar enlace</b>. Las solicitudes rechazadas se borran a los 90 días.</p>
+  <p><b>Proveedores</b></p>
+  <figure><div class="shot"><img src="img/web/sistema_solicitudes_proveedores.jpg" alt="Solicitudes de proveedores"></div><figcaption>Proveedores que pidieron sumarse.</figcaption></figure>
+  <ol>
+    <li>Revisá que el servicio, la zona y los datos de contacto sean reales.</li>
+    <li>Tocá <b>Aprobar</b>: se crean la cuenta del proveedor y su perfil del Marketplace, y le llega un correo para que ingrese. En Aprobadas, <b>Ver su perfil</b> abre el perfil creado.</li>
+    <li>O tocá <b>Rechazar</b> y escribí el motivo: se lo mandamos por correo para que corrija los datos y lo intente de nuevo.</li>
+  </ol>
   <p><b>Edificios</b></p>
   <figure><div class="shot"><img src="img/web/sistema_solicitudes_edificios.jpg" alt="Solicitudes de edificios"></div><figcaption>Edificios que pidieron sumarse.</figcaption></figure>
   <ol>
@@ -820,7 +837,7 @@ tr:nth-child(even) td { background: #FAFBFD; }
     <li>O tocá <b>Rechazar</b> con el motivo: el vecino que lo pidió lo recibe por correo.</li>
   </ol>
   <div class="ingreso" style="grid-template-columns: 1fr 40mm">
-    <div><p><b>Desde la aplicación.</b> El administrador del sistema tiene la pestaña <b>Altas</b>, con las solicitudes pendientes de administraciones y de edificios. Cada tarjeta muestra los mismos datos que la web, y <b>Aprobar</b> y <b>Rechazar</b> funcionan igual: al aprobar un edificio se elige su administración y al rechazar se escribe el motivo.</p></div>
+    <div><p><b>Desde la aplicación.</b> El administrador del sistema tiene la pestaña <b>Altas</b>, con las solicitudes pendientes de administraciones, proveedores y edificios. Cada tarjeta muestra los mismos datos que la web, y <b>Aprobar</b> y <b>Rechazar</b> funcionan igual: al aprobar un edificio se elige su administración y al rechazar se escribe el motivo.</p></div>
     <div class="telefono"><div class="marco"><img src="img/mobile/sistema_altas.jpg" alt="Solicitudes de alta en la app"></div><p>Altas.</p></div>
   </div>
 

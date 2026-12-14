@@ -16,7 +16,7 @@ import Agenda from './paginas/Agenda'
 import Historial from './paginas/Historial'
 import FacturasProcesadas from './paginas/FacturasProcesadas'
 import Chat from './paginas/Chat'
-import { Marketplace, MarketplaceConsorcios } from './paginas/Marketplace'
+import { Marketplace, MarketplaceAdministraciones, MarketplaceConsorcios } from './paginas/Marketplace'
 import PerfilProveedor from './paginas/PerfilProveedor'
 import Asistentes from './paginas/Asistentes'
 import Cuenta from './paginas/Cuenta'
@@ -66,6 +66,7 @@ export default function App() {
       <Route path="/chat/:id" element={<Protegida><Chat /></Protegida>} />
       <Route path="/marketplace" element={<Protegida><Marketplace /></Protegida>} />
       <Route path="/marketplace/consorcios" element={<Protegida><MarketplaceConsorcios /></Protegida>} />
+      <Route path="/marketplace/administraciones" element={<Protegida><MarketplaceAdministraciones /></Protegida>} />
       <Route path="/marketplace/consorcios/:id" element={<Protegida><EdificioMarketplace /></Protegida>} />
       <Route path="/marketplace/proveedor/:id" element={<Protegida><PerfilProveedor /></Protegida>} />
       <Route path="/asistentes" element={<Protegida><Asistentes /></Protegida>} />

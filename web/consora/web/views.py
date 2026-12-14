@@ -729,6 +729,9 @@ def _perfil_visible(usuario, dueno):
     (un chat en común, el consorcio que administra o una reunión compartida)."""
     if dueno.pk == usuario.pk:
         return True
+    # El equipo de CONSORA ve los perfiles del Marketplace (proveedores y administraciones)
+    if usuario.rol.rol == 'Administrador del sistema' and (dueno.rol.rol == PROVEEDOR or dueno.rol.rol == 'Administrador/a'):
+        return True
     if dueno.estado_cuenta and dueno.estado_cuenta.estado != 'Activa':
         return False
     if dueno.rol.rol == PROVEEDOR:
@@ -766,7 +769,7 @@ def proveedor_perfil(request, id_user):
         accion = request.POST.get('accion')
 
         # Reseña: cada usuario deja una sola por cuenta (si ya tenía, se edita)
-        if accion == 'resena' and not es_propio:
+        if accion == 'resena' and not es_propio and usuario.rol.rol != 'Administrador del sistema':
             try:
                 estrellas = int(request.POST.get('estrellas', 0))
             except ValueError:

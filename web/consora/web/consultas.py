@@ -17,7 +17,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from . import avisos
-from .models import ConsultaSoporte, Consorcio, SolicitudAdministrador, SolicitudEdificio, Suscripcion, Usuario
+from .models import ConsultaSoporte, Consorcio, SolicitudAdministrador, SolicitudEdificio, SolicitudProveedor, Suscripcion, Usuario
 from .registro import MAIL_OK
 
 SISTEMA = 'Administrador del sistema'
@@ -142,6 +142,7 @@ def resumen_sistema(request):
     return Response({
         'solicitudes_administracion': SolicitudAdministrador.objects.filter(estado=SolicitudAdministrador.PENDIENTE).count(),
         'solicitudes_edificio': SolicitudEdificio.objects.filter(estado=SolicitudEdificio.PENDIENTE).count(),
+        'solicitudes_proveedor': SolicitudProveedor.objects.filter(estado=SolicitudProveedor.PENDIENTE).count(),
         'consultas_sin_responder': ConsultaSoporte.objects.filter(respuesta__isnull=True).count(),
         'administraciones': activos.filter(rol__rol='Administrador/a').count(),
         'propietarios': activos.filter(rol__rol='Propietario/Residente').count(),

@@ -198,6 +198,7 @@ function MenuSistema() {
       </Grupo>
       <Grupo titulo="MARKETPLACE">
         <Item a="/marketplace" icono="bi-shop" exacto activo={pathname.startsWith('/marketplace/proveedor')}>Proveedores</Item>
+        <Item a="/marketplace/administraciones" icono="bi-person-badge">Administraciones</Item>
         <Item a="/marketplace/consorcios" icono="bi-buildings" activo={pathname.startsWith('/marketplace/consorcios/')}>Edificios</Item>
       </Grupo>
       <Grupo titulo="COMUNICACIÓN">
