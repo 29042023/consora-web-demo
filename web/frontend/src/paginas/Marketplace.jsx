@@ -5,6 +5,7 @@ import { api } from '../api'
 import { Cargando, ErrorCarga } from '../componentes/Cargando'
 import { useTitulo } from '../componentes/Layout'
 import { useSesion } from '../sesion'
+import { useCambios } from '../sincronizar'
 
 /** Pestañas del Marketplace: proveedores, administraciones (para el equipo de CONSORA) y edificios que buscan administrador. */
 function Pestanas() {
@@ -35,13 +36,14 @@ export function Marketplace() {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   useTitulo('Marketplace', 'Encontrá proveedores para tus consorcios')
+  const cambios = useCambios()
 
   useEffect(() => {
     const t = setTimeout(() => {
       api.get('/marketplace/' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : '')).then(setDatos).catch(e => setError(e.message))
     }, 250)
     return () => clearTimeout(t)
-  }, [q])
+  }, [q, cambios])
 
   if (error) return <ErrorCarga error={error} />
   return (
@@ -80,7 +82,8 @@ export function MarketplaceConsorcios() {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   useTitulo('Marketplace de consorcios', 'Edificios que están buscando administrador')
-  useEffect(() => { api.get('/marketplace/consorcios/').then(setDatos).catch(e => setError(e.message)) }, [])
+  const cambios = useCambios()
+  useEffect(() => { api.get('/marketplace/consorcios/').then(setDatos).catch(e => setError(e.message)) }, [cambios])
 
   if (error) return <ErrorCarga error={error} />
   if (!datos) return <Cargando />
@@ -116,7 +119,8 @@ export function MarketplaceAdministraciones() {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   useTitulo('Marketplace de administraciones', 'Las administraciones que trabajan con CONSORA')
-  useEffect(() => { api.get('/marketplace/administraciones/').then(setDatos).catch(e => setError(e.message)) }, [])
+  const cambios = useCambios()
+  useEffect(() => { api.get('/marketplace/administraciones/').then(setDatos).catch(e => setError(e.message)) }, [cambios])
 
   if (error) return <ErrorCarga error={error} />
   if (!datos) return <Cargando />

@@ -5,6 +5,7 @@ import { Cargando, ErrorCarga, Vacio } from '../componentes/Cargando'
 import { useAvisos, useTitulo } from '../componentes/Layout'
 import Modal from '../componentes/Modal'
 import { fecha } from '../formatos'
+import { useSincronizar } from '../sincronizar'
 
 /*
  * Altas de administraciones (tabla solicitud_administrador), proveedores (solicitud_proveedor) y edificios. Solo el administrador del sistema.
@@ -56,6 +57,7 @@ function SolicitudesAdministraciones() {
 
   const cargar = useCallback(() => { api.get('/solicitudes/').then(setD).catch(e => setError(e.message)) }, [])
   useEffect(cargar, [cargar])
+  useSincronizar(cargar)
 
   const accion = async (s, datos) => {
     setOcupado(true)
@@ -170,6 +172,7 @@ function SolicitudesProveedores() {
 
   const cargar = useCallback(() => { api.get('/solicitudes/proveedores/').then(setD).catch(e => setError(e.message)) }, [])
   useEffect(cargar, [cargar])
+  useSincronizar(cargar)
 
   const accion = async (s, datos) => {
     setOcupado(true)
@@ -285,6 +288,7 @@ function SolicitudesEdificios() {
 
   const cargar = useCallback(() => { api.get('/solicitudes/edificios/').then(setD).catch(e => setError(e.message)) }, [])
   useEffect(cargar, [cargar])
+  useSincronizar(cargar)
 
   const accion = async (s, datos) => {
     setOcupado(true)

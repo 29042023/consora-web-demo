@@ -2127,3 +2127,14 @@ class SolicitudProveedor(models.Model):
 
     def __str__(self):
         return f"{self.name_surname} ({self.servicio}) · {self.estado}"
+
+
+class CambioSistema(models.Model):
+    """Una sola fila con un número que sube cada vez que se guarda o se borra algo en la base.
+    La web y la app la consultan seguido y, si el número cambió, vuelven a cargar la pantalla abierta."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    version = models.BigIntegerField(default=0)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'cambio_sistema'

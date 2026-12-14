@@ -1,5 +1,5 @@
 from django.urls import path, re_path
-from . import altas_proveedores, api, api_modulos, consultas, planes, registro, registro_edificios, remocion, renovacion, views
+from . import altas_proveedores, api, sincronizar, api_modulos, consultas, planes, registro, registro_edificios, remocion, renovacion, views
 
 urlpatterns = [
     path('', views.index, name='index'),
@@ -48,6 +48,7 @@ urlpatterns = [
     re_path(r'^app/(?P<ruta>.*)$', views.app_react),
     path('api/csrf/', api.csrf),
     path('api/estado/', api.estado_servicios),
+    path('api/cambios/', sincronizar.cambios),
     path('api/pagos/mercadopago/', api.pago_mercadopago),
     path('api/expensas/', api_modulos.expensas),
     path('api/expensas/<int:id_expensa>/pagar/', api_modulos.pagar_expensa),

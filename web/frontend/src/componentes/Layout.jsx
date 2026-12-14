@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api, DJANGO } from '../api'
 import { useSesion } from '../sesion'
+import { useSondeoCambios } from '../sincronizar'
 import Avatar from './Avatar'
 import { PRIORIDAD, haceCuanto } from '../paginas/Reclamos'
 
@@ -325,6 +326,8 @@ export default function Layout({ children }) {
   const [titulos, setTitulos] = useState({ titulo: '', subtitulo: '' })
   const [avisos, setAvisos] = useState([])
   const [menuAbierto, setMenuAbierto] = useState(false)
+  // Sincronización en vivo de todas las pantallas
+  useSondeoCambios(!!usuario)
 
   const avisar = useCallback((texto, tipo = 'success') => {
     const id = Date.now() + Math.random()

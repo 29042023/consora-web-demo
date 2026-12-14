@@ -4,6 +4,7 @@ import { Cargando, ErrorCarga, Vacio } from '../componentes/Cargando'
 import { useAvisos, useTitulo } from '../componentes/Layout'
 import { fechaHora } from '../formatos'
 import { useSesion } from '../sesion'
+import { useSincronizar } from '../sincronizar'
 
 /*
  * Consultas al equipo de CONSORA. Cualquier usuario escribe y ve las suyas con la respuesta;
@@ -70,6 +71,7 @@ export default function Consultas() {
 
   const cargar = useCallback(() => { api.get('/consultas/').then(setD).catch(e => setError(e.message)) }, [])
   useEffect(cargar, [cargar])
+  useSincronizar(cargar)
 
   const enviar = async (url, datos) => {
     setOcupado(true)

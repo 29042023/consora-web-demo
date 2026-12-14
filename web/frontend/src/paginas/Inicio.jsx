@@ -10,6 +10,7 @@ import { TarjetaContrato } from './Contratos'
 import { LOGO_MEET } from './Reuniones'
 import { categoriaDe } from './carteleraDatos'
 import { haceCuanto } from './Reclamos'
+import { useCambios, useSincronizar } from '../sincronizar'
 
 function Tarjeta({ titulo, a, accion, children }) {
   return (
@@ -308,7 +309,8 @@ function InicioProveedor({ d, usuario }) {
 function InicioSistema() {
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
-  useEffect(() => { api.get('/sistema/resumen/').then(setD).catch(e => setError(e.message)) }, [])
+  const cambios = useCambios()
+  useEffect(() => { api.get('/sistema/resumen/').then(setD).catch(e => setError(e.message)) }, [cambios])
   useTitulo('Inicio', 'Equipo de CONSORA')
   if (error) return <ErrorCarga error={error} />
   if (!d) return <Cargando />
@@ -364,6 +366,7 @@ function InicioRol({ usuario }) {
   const [error, setError] = useState('')
   const cargar = useCallback(() => { api.get('/inicio/').then(setD).catch(e => setError(e.message)) }, [])
   useEffect(cargar, [cargar])
+  useSincronizar(cargar)
 
   useTitulo(usuario.es_admin ? 'Dashboard' : usuario.es_proveedor ? usuario.nombre : `Hola, ${usuario.nombre.split(' ')[0]}`,
     usuario.es_admin ? 'Resumen general de tus consorcios'
