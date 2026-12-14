@@ -327,7 +327,7 @@ function FormEspacio({ abierto, inicial, tipos, onCerrar, onGuardar }) {
           <input className="form-control" value={f.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Ej.: Pileta, SUM, Cancha de pádel" maxLength={60} />
         </div>
         <div className="col-md-7">
-          <label className="form-label">Descripción</label>
+          <label className="form-label">Descripción (opcional)</label>
           <input className="form-control" value={f.descripcion} onChange={e => set('descripcion', e.target.value)} placeholder="Qué tiene, dónde está" maxLength={255} />
         </div>
       </div>

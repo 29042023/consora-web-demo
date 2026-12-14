@@ -145,12 +145,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
         event.preventDefault();
 
-        // Propietarios y proveedores no se registran solos: se avisa quién habilita la cuenta
-        if (AVISOS_ROL[registerRole.value]) {
-            mostrarAvisoAlta("La habilita el equipo de CONSORA", AVISOS_ROL[registerRole.value]);
-            return;
-        }
-
         if (!registerForm.checkValidity()) {
             registerForm.classList.add("was-validated");
             showMessage(registerMessage, "Revisá los campos marcados.", "danger");
@@ -164,7 +158,9 @@ document.addEventListener("DOMContentLoaded", () => {
             showMessage(registerMessage, "Las contraseñas no coinciden.", "danger");
             return;
         }
-        if (registerRole.value !== "administracion") {
+        // Propietarios y proveedores no se registran solos: con el formulario completo, se avisa quién habilita la cuenta
+        if (AVISOS_ROL[registerRole.value]) {
+            mostrarAvisoAlta("La habilita el equipo de CONSORA", AVISOS_ROL[registerRole.value]);
             return;
         }
 
