@@ -2062,3 +2062,30 @@ class AvisoEnviado(models.Model):
 
     def __str__(self):
         return self.clave
+
+
+class ConsultaSoporte(models.Model):
+    """Consultas que le hacen al equipo de CONSORA los usuarios de la plataforma (desde «Consultas») o los
+    visitantes del sitio (desde el formulario de contacto). Las responde el administrador del sistema."""
+    id_consulta = models.AutoField(primary_key=True)
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='consultas', db_column='id_user', blank=True, null=True,
+    )
+    nombre = models.CharField(max_length=150)
+    mail = models.CharField(max_length=150)
+    asunto = models.CharField(max_length=150)
+    mensaje = models.TextField()
+    creada_en = models.DateTimeField(auto_now_add=True)
+    respuesta = models.TextField(blank=True, null=True)
+    respondida_en = models.DateTimeField(blank=True, null=True)
+    respondida_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, related_name='consultas_respondidas', db_column='id_respondida_por',
+        blank=True, null=True,
+    )
+
+    class Meta:
+        db_table = 'consulta_soporte'
+        ordering = ['-creada_en']
+
+    def __str__(self):
+        return f'{self.asunto} ({self.mail})'
