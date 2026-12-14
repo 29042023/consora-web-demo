@@ -161,7 +161,7 @@ def dashboard(request):
         return _inicio_propietario(request, usuario)
     # La administración y el equipo de CONSORA trabajan en la app (el dashboard clásico era de muestra)
     if rol in ROLES_ADMIN:
-        return redirect('/app/solicitudes' if rol == 'Administrador del sistema' else '/app/')
+        return redirect('/app/')
 
     return render(request, 'admin/dashboard.html', {
         'page_title': 'Dashboard',
@@ -2730,6 +2730,11 @@ def app_react(request, ruta=''):
         return serve(request, ruta, document_root=carpeta)
     indice = os.path.join(carpeta, 'index.html')
     if not os.path.isfile(indice):
+        # En el servidor de la API (Render) la app no se compila: la publica el sitio web (Vercel)
+        from urllib.parse import urlparse
+        sitio = settings.SITIO_URL.rstrip('/')
+        if urlparse(sitio).netloc and urlparse(sitio).netloc != request.get_host():
+            return redirect(f'{sitio}/app/{ruta}')
         raise Http404('Falta compilar el front: npm run build en la carpeta frontend.')
     return FileResponse(open(indice, 'rb'), content_type='text/html')
 
