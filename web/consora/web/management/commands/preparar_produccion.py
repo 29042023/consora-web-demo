@@ -1,10 +1,9 @@
 """
 Prepara el servidor al arrancar en producción (Render):
 
-1. Si SEED_DEMO=true: con la base vacía carga los datos de ejemplo (seed_data, que al final llama a
-   seed_modulos); si ya tiene datos, corre solo seed_modulos, que suma los de los módulos nuevos
-   (expensas, cartelera, fondo de reserva, solicitudes de alta) sin repetir lo que ya existe.
-2. Si los archivos se guardan en Cloudflare R2, sube las imágenes y documentos de ejemplo que
+1. Si la base está vacía y SEED_DEMO=true, carga los datos de ejemplo (seed_data).
+2. Si está la variable BORRAR_CUENTAS, borra esas cuentas y sus solicitudes de alta (borrar_cuentas).
+3. Si los archivos se guardan en Cloudflare R2, sube las imágenes y documentos de ejemplo que
    vienen en el repositorio (carpeta media/) que todavía no estén en el bucket.
 
 Se puede correr todas las veces que se quiera: no repite datos ni vuelve a subir archivos.
@@ -27,11 +26,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if os.environ.get('SEED_DEMO', '').lower() in ('1', 'true', 'si', 'sí'):
             if Usuario.objects.exists():
-                self.stdout.write('La base ya tiene datos: se suman solo los de los módulos nuevos.')
-                call_command('seed_modulos')
+                self.stdout.write('La base ya tiene datos: no se cargan los de ejemplo.')
             else:
                 self.stdout.write('Base vacía: cargando los datos de ejemplo...')
                 call_command('seed_data')
+
+        # Limpieza de cuentas de prueba: BORRAR_CUENTAS=mail1,mail2 (quitar la variable después de publicar)
+        borrar = [m.strip() for m in os.environ.get('BORRAR_CUENTAS', '').split(',') if m.strip()]
+        if borrar:
+            call_command('borrar_cuentas', *borrar)
 
         if isinstance(default_storage, FileSystemStorage):
             return  # archivos en el disco local: no hay nada que subir
