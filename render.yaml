@@ -37,10 +37,10 @@ services:
       # Datos de ejemplo (usuarios con contraseña consora123) en la primera publicación
       - key: SEED_DEMO
         value: "true"
-      # Dominio de Vercel, ej.: consora.vercel.app (el de Render se agrega solo)
+      # Dominio de Vercel, ej.: consora-web-demo.vercel.app (el de Render se agrega solo)
       - key: ALLOWED_HOSTS
         sync: false
-      # Ej.: https://consora.vercel.app
+      # Ej.: https://consora-web-demo.vercel.app
       - key: CSRF_TRUSTED_ORIGINS
         sync: false
       # Cloudflare R2 (opcional). Sin estas variables los archivos se guardan en el disco del servidor,

@@ -75,10 +75,10 @@ navegador ve un solo dominio y la sesión funciona igual que en la PC.
    en `render.yaml`. Sin R2 los archivos se guardan en el disco del servidor, que Render borra en cada publicación.
 2. **Render**: *New → Blueprint* y elegir este repositorio. Render lee `render.yaml` y crea el servicio
    `consora-web` y la base PostgreSQL `consora-db`. Completar las variables que pide:
-   - `ALLOWED_HOSTS`: el dominio de Vercel, por ejemplo `consora.vercel.app`.
-   - `CSRF_TRUSTED_ORIGINS`: `https://consora.vercel.app`.
+   - `ALLOWED_HOSTS`: el dominio de Vercel, por ejemplo `consora-web-demo.vercel.app`.
+   - `CSRF_TRUSTED_ORIGINS`: `https://consora-web-demo.vercel.app`.
    - `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (solo si se usa R2).
-   - `GOOGLE_*` (opcional) con `GOOGLE_REDIRECT_URI=https://consora.vercel.app/google/callback/`.
+   - `GOOGLE_*` (opcional) con `GOOGLE_REDIRECT_URI=https://consora-web-demo.vercel.app/google/callback/`.
 
    Al arrancar se aplican las migraciones, se cargan los datos de ejemplo (`SEED_DEMO=true`, solo si la base
    está vacía) y, si se usa R2, se suben ahí las imágenes y documentos de ejemplo. Para la demostración se pueden usar los
