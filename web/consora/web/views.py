@@ -159,6 +159,9 @@ def dashboard(request):
         return _inicio_proveedor(request, usuario)
     if rol == PROPIETARIO:
         return _inicio_propietario(request, usuario)
+    # La administración y el equipo de CONSORA trabajan en la app (el dashboard clásico era de muestra)
+    if rol in ROLES_ADMIN:
+        return redirect('/app/solicitudes' if rol == 'Administrador del sistema' else '/app/')
 
     return render(request, 'admin/dashboard.html', {
         'page_title': 'Dashboard',
